@@ -1,51 +1,67 @@
 # Fruits CV Frontend
 
-React + TypeScript + Tailwind CSS frontend for Fruits Classification project.
+React + TypeScript + Vite + Tailwind CSS frontend for the Fruits CV classification project.
+
+## Setup
+
+```bash
+npm install
+```
+
+## Development
+
+```bash
+npm run dev
+```
+
+Runs on http://localhost:5173
+
+## Build
+
+```bash
+npm run build
+```
+
+Output in `dist/`
+
+## Environment Variables
+
+Create `.env` file:
+
+```
+VITE_API_URL=http://localhost:8000
+```
 
 ## Features
 
-- **Live Classifier**: Upload and classify fruit images
-- **EDA Section**: View dataset statistics and visualizations
-- **Models Comparison**: Compare Transfer Learning architectures
+- **Live Classifier** - Upload fruit images and get real-time predictions
+- **EDA Section** - View dataset statistics and visualizations
+- **Models Comparison** - Compare performance of all 4 transfer learning models
 
 ## Tech Stack
 
 - React 18
 - TypeScript
-- Vite
-- Tailwind CSS
-- lucide-react (icons)
+- Vite 8
+- Tailwind CSS 4
+- Lucide React (icons)
 
-## Development
+## Project Structure
 
-```bash
-# Install dependencies
-npm install
-
-# Start dev server
-npm run dev
-
-# Build for production
-npm run build
-
-# Preview production build
-npm run preview
+```
+src/
+├── api.ts                    # Centralized API client
+├── App.tsx                   # Main app with tabs
+├── components/
+│   ├── LiveClassifier.tsx    # Prediction UI
+│   ├── EDASection.tsx        # Dataset visualization
+│   └── ModelsComparison.tsx  # Model comparison
+└── index.css                 # Tailwind imports
 ```
 
-## Environment
+## Development Notes
 
-Backend API should be running at: `http://localhost:8000`
-
-## Components
-
-- `App.tsx` - Main app with tabs navigation
-- `LiveClassifier.tsx` - Image upload and prediction
-- `EDASection.tsx` - Dataset exploration
-- `ModelsComparison.tsx` - Models comparison
-
-## Styling
-
+- Uses Tailwind CSS v4 (new @import syntax)
+- TypeScript strict mode enabled
+- API calls centralized in `src/api.ts`
 - Dark mode by default
-- Tailwind utility classes
-- Custom gradients
-- Responsive design

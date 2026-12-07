@@ -1,358 +1,353 @@
 # 🍎 Fruits CV Classification Project
 
-مشروع كامل لتصنيف 9 أنواع من الفواكه باستخدام Transfer Learning مع 4 معماريات (VGG16, ResNet101, DenseNet121, InceptionV3) + FastAPI Backend + React Frontend
+Computer Vision project for classifying 9 fruit types using Transfer Learning with 4 architectures (VGG16, ResNet101, DenseNet121, InceptionV3) + FastAPI Backend + React Frontend.
 
-## ✨ المميزات
+## 🎯 Project Overview
 
-- **Backend:** FastAPI مع دعم كامل للـ EDA والتنبؤ
+- **Backend:** FastAPI with full EDA and prediction support
 - **Frontend:** React + TypeScript + Tailwind CSS (Dark Mode)
-- **Models:** 4 معماريات Transfer Learning
-- **Data:** 4,050 صورة موزعة على 9 فئات من الفواكه
+- **Models:** 4 Transfer Learning architectures
+- **Dataset:** 4,050 images across 9 fruit classes
+- **Classes:** Abiu, Acai, Acerola, Ackee, Ambarella, Apple, Apricot, Avocado, Banana
 
 ---
 
-## 🚀 Quick Start (3 خطوات)
+## 🚀 Quick Start
 
-### 1️⃣ Backend + EDA
+### Prerequisites
+
+- Python 3.8+
+- Node.js 16+
+- Virtual environment activated in `backend/.venv`
+
+### 1. Setup Backend
 
 ```powershell
-# تفعيل البيئة الافتراضية
+# Activate virtual environment
 .\backend\.venv\Scripts\Activate.ps1
 
-# تشغيل EDA (أول مرة فقط)
+# Run EDA (first time only)
 python backend/scripts/eda.py
 
-# تشغيل FastAPI
+# Start FastAPI server
 uvicorn backend.api:app --reload --host 0.0.0.0 --port 8000
 ```
 
-### 2️⃣ Frontend
+The backend will be available at http://localhost:8000
+API documentation at http://localhost:8000/docs
+
+### 2. Setup Frontend
 
 ```powershell
-# في terminal جديد
+# In a new terminal
 cd frontend
+
+# Install dependencies (first time only)
+npm install
+
+# Start dev server
 npm run dev
 ```
 
-### 3️⃣ افتح المتصفح
+The frontend will be available at http://localhost:5173
 
-- **Frontend:** http://localhost:5173
-- **API Docs:** http://localhost:8000/docs
-- **Backend:** http://localhost:8000
+### 3. Open in Browser
 
----
+Navigate to http://localhost:5173 and use the three tabs:
 
-## 📊 ما تم إنجازه
-
-### ✅ Backend (كامل 100%)
-
-1. **config.py** - الإعدادات المركزية
-2. **scripts/eda.py** - EDA كامل مع رسوم بيانية
-3. **scripts/preprocessing.py** - Data preprocessing موحد
-4. **api.py** - 6 endpoints كاملة:
-   - `GET /` - معلومات API
-   - `GET /eda` - إحصائيات Dataset
-   - `GET /models` - قائمة النماذج
-   - `POST /predict` - التنبؤ
-   - `GET /health` - فحص صحة API
-   - `/eda-files/*` - الرسوم البيانية
-
-### ✅ Frontend (كامل 100%)
-
-1. **App.tsx** - المكون الرئيسي مع التبويبات
-2. **LiveClassifier** - رفع الصور والتنبؤ المباشر
-3. **EDASection** - عرض إحصائيات وRسوم بيانية
-4. **ModelsComparison** - مقارنة النماذج
-5. **Dark Mode** - تصميم عصري
-
-### ⏳ يحتاج تدريب (اختياري)
-
-- تدريب النماذج الأربعة (60-90 دقيقة)
-- التقييم والمقارنة
+- **Live Classifier** - Upload images and get predictions
+- **EDA & Preprocessing** - View dataset statistics and visualizations
+- **Models Comparison** - Compare all 4 model architectures
 
 ---
 
-## 📂 هيكل المشروع
+## 🧪 Training Models
+
+### Train All Models
+
+```powershell
+# Activate backend environment
+.\backend\.venv\Scripts\Activate.ps1
+
+# Train all 4 models (VGG16, ResNet101, DenseNet121, InceptionV3)
+python backend/scripts/train_models.py
+```
+
+Training parameters:
+
+- **Epochs:** 8 (with early stopping)
+- **Batch Size:** 16
+- **Image Size:** 160×160
+- **Data Split:** 80% train, 20% validation
+- **Data Augmentation:** RandomFlip, RandomRotation(20%), RandomZoom(20%)
+
+Expected training time (CPU):
+
+- VGG16: ~30-40 minutes
+- ResNet101: ~40-50 minutes
+- DenseNet121: ~20-30 minutes
+- InceptionV3: ~35-45 minutes
+
+Trained models are saved in `backend/saved_models/`:
+
+- `vgg16_best.keras`
+- `resnet101_best.keras`
+- `densenet121_best.keras`
+- `inception_v3_best.keras`
+
+---
+
+## 📊 Currently Trained Models
+
+| Model           | Val Accuracy | Train Accuracy | Training Time |
+| --------------- | ------------ | -------------- | ------------- |
+| **ResNet101**   | 93.33%       | 95.69%         | 41.0 min      |
+| **DenseNet121** | 90.00%       | 89.28%         | 12.2 min      |
+| VGG16           | Not trained  | -              | -             |
+| InceptionV3     | Not trained  | -              | -             |
+
+---
+
+## 🗂️ Project Structure
 
 ```
 fruits-cv-project/
 ├── backend/
-│   ├── .venv/
-│   ├── eda_output/
-│   │   ├── eda_summary.json ✅
-│   │   ├── class_distribution.png ✅
-│   │   └── sample_grid.png ✅
-│   ├── saved_models/
+│   ├── .venv/                    # Python virtual environment
+│   ├── api.py                    # FastAPI application
+│   ├── config.py                 # Central configuration
 │   ├── scripts/
-│   │   ├── eda.py ✅
-│   │   ├── preprocessing.py ✅
-│   │   ├── train_models.py
-│   │   └── evaluate_models.py
-│   ├── config.py ✅
-│   ├── api.py ✅
-│   └── requirements.txt ✅
-│
+│   │   ├── eda.py               # Exploratory Data Analysis
+│   │   ├── preprocessing.py     # Data preprocessing utilities
+│   │   ├── train_models.py      # Training script for all models
+│   │   └── evaluate_models.py   # Model evaluation script
+│   ├── saved_models/            # Trained model files (.keras)
+│   ├── eda_output/              # EDA visualizations and summaries
+│   └── .env.example             # Environment variables template
 ├── frontend/
 │   ├── src/
+│   │   ├── api.ts               # Centralized API client
+│   │   ├── App.tsx              # Main app component
 │   │   ├── components/
-│   │   │   ├── LiveClassifier.tsx ✅
-│   │   │   ├── EDASection.tsx ✅
-│   │   │   └── ModelsComparison.tsx ✅
-│   │   ├── App.tsx ✅
-│   │   ├── main.tsx ✅
-│   │   └── index.css ✅
-│   ├── package.json ✅
-│   ├── tailwind.config.js ✅
-│   └── vite.config.ts ✅
-│
-├── data/
-│   ├── train/ (3,600 صورة)
-│   └── val/ (450 صورة)
-│
-├── COMPLETE_PROJECT_GUIDE.md ✅
-├── QUICK_START.md ✅
-└── README.md ✅
+│   │   │   ├── LiveClassifier.tsx      # Prediction interface
+│   │   │   ├── EDASection.tsx          # Dataset visualization
+│   │   │   └── ModelsComparison.tsx    # Model comparison
+│   │   └── index.css            # Tailwind styles
+│   ├── .env.example             # Frontend env template
+│   └── package.json             # Node dependencies
+├── data/                         # Dataset (train/val/test)
+│   ├── train/                   # Training images by class
+│   ├── validation/              # Validation images by class
+│   └── test/                    # Test images by class
+└── README.md                     # This file
 ```
 
 ---
 
-## 🎯 المميزات الرئيسية
+## 🔌 API Endpoints
 
-### Backend API
+### GET /
 
-#### Endpoint: `GET /eda`
+Root endpoint with API information
 
-يعيد إحصائيات كاملة:
+### GET /health
 
-- عدد الصور لكل فئة
-- أبعاد الصور الشائعة
-- أنماط الألوان
-- روابط الرسوم البيانية
-- معلومات Preprocessing
+Health check endpoint
 
-#### Endpoint: `POST /predict`
+### GET /eda
 
-يستقبل صورة ويعيد:
+Get EDA summary with dataset statistics and visualization links
 
-- الفئة المتوقعة
-- نسبة الثقة
-- Top 5 predictions
-- خطوات Preprocessing المطبقة
-- معالجة حالة "model not trained"
+### GET /models
 
-### Frontend Features
+Get list of available models with training metrics
 
-#### 1. Live Classifier
+### POST /predict
 
-- Drag & Drop لرفع الصور
-- معاينة فورية
-- اختيار النموذج
-- عرض خطوات Preprocessing
-- نسبة الثقة (progress bar)
-- Top 5 predictions
+Predict fruit class from uploaded image
 
-#### 2. EDA Section
+**Parameters:**
 
-- إحصائيات Dataset
-- رسوم بيانية تفاعلية
-- توزيع الفئات
-- معلومات Augmentation
+- `file`: Image file (multipart/form-data)
+- `model_name`: Model to use (vgg16, resnet101, densenet121, inception_v3)
 
-#### 3. Models Comparison
+**Response:**
 
-- مقارنة 4 نماذج
-- معلومات المعمارية
-- الدقة والأداء
-- وقت التدريب
-
----
-
-## 🧪 اختبار المشروع
-
-### اختبار Backend
-
-```powershell
-# EDA
-Invoke-RestMethod -Uri "http://localhost:8000/eda" -Method Get
-
-# Models
-Invoke-RestMethod -Uri "http://localhost:8000/models" -Method Get
-
-# Prediction (مع مسار صورة)
-curl -X POST "http://localhost:8000/predict?model_name=vgg16" `
-  -F "file=@path/to/image.jpg"
+```json
+{
+  "success": true,
+  "model": "resnet101",
+  "predicted_class": "apple",
+  "confidence": 0.9823,
+  "all_probabilities": {
+    "apple": 0.9823,
+    "banana": 0.0145,
+    ...
+  }
+}
 ```
 
-### اختبار Frontend
+**Error Responses:**
 
-1. افتح http://localhost:5173
-2. اذهب لتبويب "Live Classifier"
-3. ارفع صورة فاكهة
-4. اختر نموذج (سيظهر "not trained" إن لم تُدرّب النماذج)
-5. اضغط "Predict"
+- `400`: Invalid image or model name
+- `409`: Model not trained yet
+- `413`: File too large (max 5MB)
 
 ---
 
-## 📊 نتائج EDA
+## 🛠️ Development
 
-### البيانات
-
-- **إجمالي:** 4,050 صورة
-- **Train:** 3,600 (400 لكل فئة)
-- **Val:** 450 (50 لكل فئة)
-- **الفئات:** 9 فئات
-
-### الفئات التسع
-
-1. Abiu - أبيو
-2. Acai - أساي
-3. Acerola - أسيرولا
-4. Ackee - أكي
-5. Ambarella - أمباريلا
-6. Apple - تفاح
-7. Apricot - مشمش
-8. Avocado - أفوكادو
-9. Banana - موز
-
-### أبعاد الصور
-
-- 390x260: 237 صورة
-- 300x300: 122 صورة
-- 225x225: 109 صورة
-
----
-
-## 🏋️ تدريب النماذج (اختياري)
+### Backend Development
 
 ```powershell
-# التدريب (60-90 دقيقة)
-python backend/scripts/train_models.py
-
-# التقييم
-python backend/scripts/evaluate_models.py
-```
-
-**ملاحظة:** يمكنك استخدام المشروع بدون تدريب، سيظهر رسالة "Model not trained yet"
-
----
-
-## 🔧 Preprocessing Pipeline
-
-### للتدريب
-
-1. Resize إلى 160×160
-2. تقسيم 80/20 (train/val)
-3. Data Augmentation:
-   - RandomFlip (horizontal)
-   - RandomRotation (20%)
-   - RandomZoom (20%)
-4. Model-specific normalization
-
-### للتنبؤ
-
-1. تحويل إلى RGB
-2. Resize إلى 160×160
-3. Model-specific preprocessing
-4. Add batch dimension
-
----
-
-## 📝 الملفات المهمة
-
-| الملف                              | الوصف              | الحالة |
-| ---------------------------------- | ------------------ | ------ |
-| `backend/config.py`                | الإعدادات المركزية | ✅     |
-| `backend/api.py`                   | FastAPI Backend    | ✅     |
-| `backend/scripts/eda.py`           | EDA Script         | ✅     |
-| `backend/scripts/preprocessing.py` | Data Processing    | ✅     |
-| `frontend/src/App.tsx`             | المكون الرئيسي     | ✅     |
-| `frontend/src/components/*`        | مكونات Frontend    | ✅     |
-| `backend/eda_output/*`             | نتائج EDA          | ✅     |
-
----
-
-## 🎨 التصميم
-
-- **Dark Mode** - تصميم عصري
-- **Tailwind CSS** - utility-first
-- **Responsive** - يعمل على جميع الأجهزة
-- **Icons** - lucide-react
-- **Colors:** Blue, Green, Purple gradients
-
----
-
-## 🐛 استكشاف الأخطاء
-
-### Backend لا يعمل
-
-```powershell
-# تأكد من تفعيل البيئة
-.\backend\.venv\Scripts\Activate.ps1
-
-# أعد تشغيل
+# Run with auto-reload
 uvicorn backend.api:app --reload
+
+# Run tests (if available)
+pytest backend/tests/
+
+# Type check
+mypy backend/
 ```
 
-### Frontend لا يعمل
+### Frontend Development
 
 ```powershell
 cd frontend
-npm install
+
+# Dev server with HMR
 npm run dev
+
+# Type check
+npm run lint
+
+# Build for production
+npm run build
+
+# Preview production build
+npm run preview
 ```
 
-### EDA data not found
+---
+
+## 🔧 Configuration
+
+### Backend Environment Variables
+
+Create `backend/.env`:
+
+```
+CORS_ORIGINS=http://localhost:5173,http://localhost:3000
+```
+
+### Frontend Environment Variables
+
+Create `frontend/.env`:
+
+```
+VITE_API_URL=http://localhost:8000
+```
+
+---
+
+## 📈 Model Architectures
+
+### VGG16
+
+- **Layers:** 16 deep convolutional layers
+- **Parameters:** ~138M
+- **Year:** 2014
+
+### ResNet101
+
+- **Layers:** 101 layers with residual connections
+- **Parameters:** ~45M
+- **Year:** 2015
+- **Status:** ✅ Trained (93.33% accuracy)
+
+### DenseNet121
+
+- **Layers:** 121 layers with dense connections
+- **Parameters:** ~8M
+- **Year:** 2016
+- **Status:** ✅ Trained (90.00% accuracy)
+
+### InceptionV3
+
+- **Layers:** 48 layers with inception modules
+- **Parameters:** ~24M
+- **Year:** 2015
+
+---
+
+## 🧹 Maintenance
+
+### Clean build artifacts
 
 ```powershell
-python backend/scripts/eda.py
+# Frontend
+cd frontend
+rm -r dist/ node_modules/.vite
+
+# Backend
+rm -r backend/__pycache__ backend/**/__pycache__
+```
+
+### Update dependencies
+
+```powershell
+# Frontend
+cd frontend
+npm update
+
+# Backend (activate venv first)
+pip list --outdated
+pip install --upgrade <package>
 ```
 
 ---
 
-## 📚 المراجع والمستندات
+## 🐛 Troubleshooting
 
-- **COMPLETE_PROJECT_GUIDE.md** - الدليل الشامل
-- **QUICK_START.md** - البدء السريع
-- **API Docs:** http://localhost:8000/docs
-- **ReDoc:** http://localhost:8000/redoc
+### Backend won't start
+
+- Ensure virtual environment is activated
+- Check Python version: `python --version` (requires 3.8+)
+- Verify TensorFlow installation: `python -c "import tensorflow as tf; print(tf.__version__)"`
+
+### Frontend shows blank page
+
+- Check console for errors (F12)
+- Verify backend is running on port 8000
+- Clear browser cache and reload
+
+### Model prediction fails
+
+- Ensure the model is trained (check `backend/saved_models/`)
+- Verify image format (JPEG, PNG)
+- Check file size (max 5MB)
+- Confirm backend logs for detailed error
+
+### CORS errors
+
+- Check `CORS_ORIGINS` in backend/.env
+- Verify frontend URL matches allowed origin
+- Restart backend after changing .env
 
 ---
 
-## 🎯 الخطوات التالية (اختيارية)
+## 📝 License
 
-1. ✅ تدريب النماذج الأربعة
-2. ✅ إضافة المزيد من الفئات
-3. ✅ Fine-tuning للنماذج
-4. ✅ إضافة Webcam support
-5. ✅ Docker containerization
-6. ✅ Cloud deployment
+This project is for educational purposes.
 
----
+## 👤 Author
 
-## 📞 الدعم
-
-للتفاصيل الكاملة والشروحات، راجع:
-
-- **COMPLETE_PROJECT_GUIDE.md**
-- **QUICK_START.md**
+Mahmoud Shaheen
 
 ---
 
-## 🎉 الملخص
+## 🎉 Acknowledgments
 
-### تم إنجازه بنجاح:
-
-- ✅ Backend API كامل (6 endpoints)
-- ✅ EDA كامل مع رسوم بيانية
-- ✅ Preprocessing pipeline موحد
-- ✅ Frontend كامل (3 صفحات)
-- ✅ Dark Mode UI
-- ✅ جميع المكونات جاهزة
-
-### يمكن إضافته (اختياري):
-
-- ⏳ تدريب النماذج
-- ⏳ Fine-tuning
-- ⏳ المزيد من الفئات
-
-**المشروع جاهز للاستخدام والتطوير! 🚀**
+- TensorFlow team for pre-trained models
+- FastAPI for the excellent framework
+- React and Vite teams for modern frontend tools

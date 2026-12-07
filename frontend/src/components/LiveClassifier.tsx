@@ -1,51 +1,37 @@
-import { useState, useRef } from 'react'
-import { Upload, Brain, Loader, CheckCircle, XCircle, Info } from 'lucide-react'
-
-interface PredictionResult {
-  success: boolean
-  model_trained: boolean
-  model_used?: string
-  predicted_class?: string
-  confidence?: number
-  confidence_percentage?: string
-  top_5_predictions?: Record<string, number>
-  preprocessing_steps?: string[]
-  message?: string
-  available_models?: string[]
-}
-
-interface Model {
-  name: string
-  display_name: string
-  available: boolean
-}
+import { useState, useRef, useEffect } from 'react'
+import { Upload, Brain, Loader, CheckCircle, XCircle } from 'lucide-react'
+import { getModels, predict, type Model, type PredictionResult } from '../api'
 
 const LiveClassifier = () => {
   const [selectedImage, setSelectedImage] = useState<string | null>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [selectedModel, setSelectedModel] = useState<string>('vgg16')
+  const [selectedModel, setSelectedModel] = useState<string>('')
   const [models, setModels] = useState<Model[]>([])
   const [prediction, setPrediction] = useState<PredictionResult | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [loadingModels, setLoadingModels] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Load available models on mount
-  useState(() => {
-    fetch('http://localhost:8000/models')
-      .then(res => res.json())
+  useEffect(() => {
+    getModels()
       .then(data => {
-        setModels(data.models || [])
+        setModels(data || [])
         // Set first available model as default
-        const firstAvailable = data.models?.find((m: Model) => m.available)
+        const firstAvailable = data?.find((m: Model) => m.available)
         if (firstAvailable) {
           setSelectedModel(firstAvailable.name)
         }
+        setError(null)
       })
-      .catch(err => console.error('Error loading models:', err))
+      .catch(err => {
+        console.error('Error loading models:', err)
+        setError('Failed to connect to API. Make sure the backend is running.')
+      })
       .finally(() => setLoadingModels(false))
-  })
+  }, [])
 
   const handleFileSelect = (file: File) => {
     if (file && file.type.startsWith('image/')) {
@@ -80,27 +66,22 @@ const LiveClassifier = () => {
 
     setIsLoading(true)
     setPrediction(null)
-
-    const formData = new FormData()
-    formData.append('file', selectedFile)
+    setError(null)
 
     try {
-      const response = await fetch(
-        `http://localhost:8000/predict?model_name=${selectedModel}`,
-        {
-          method: 'POST',
-          body: formData,
-        }
-      )
-
-      const data = await response.json()
+      const data = await predict(selectedFile, selectedModel)
       setPrediction(data)
-    } catch (error) {
-      console.error('Prediction error:', error)
+    } catch (err) {
+      console.error('Prediction error:', err)
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred'
+      setError(errorMessage)
       setPrediction({
         success: false,
-        model_trained: false,
-        message: 'Error connecting to API. Make sure the backend is running.',
+        model: selectedModel,
+        predicted_class: '',
+        confidence: 0,
+        all_probabilities: {},
+        error: errorMessage,
       })
     } finally {
       setIsLoading(false)
@@ -182,6 +163,20 @@ const LiveClassifier = () => {
               <div className="flex items-center justify-center py-8">
                 <Loader className="w-6 h-6 animate-spin text-blue-500" />
               </div>
+            ) : error ? (
+              <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4">
+                <p className="text-red-400 text-sm">{error}</p>
+                <button
+                  onClick={() => window.location.reload()}
+                  className="mt-3 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : models.length === 0 ? (
+              <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4">
+                <p className="text-yellow-400 text-sm">No models available. Train models first.</p>
+              </div>
             ) : (
               <div className="space-y-2">
                 {models.map((model) => (
@@ -220,11 +215,11 @@ const LiveClassifier = () => {
             
             <button
               onClick={handlePredict}
-              disabled={!selectedFile || isLoading}
+              disabled={!selectedFile || isLoading || !selectedModel || !models.find(m => m.name === selectedModel)?.available}
               className={`
                 w-full mt-6 py-3 rounded-lg font-semibold
                 transition-all duration-200
-                ${selectedFile && !isLoading
+                ${selectedFile && !isLoading && selectedModel && models.find(m => m.name === selectedModel)?.available
                   ? 'bg-blue-600 hover:bg-blue-700 text-white'
                   : 'bg-gray-700 text-gray-500 cursor-not-allowed'
                 }
@@ -244,30 +239,12 @@ const LiveClassifier = () => {
 
         {/* Right Panel - Results */}
         <div className="space-y-6">
-          {/* Preprocessing Steps */}
-          {prediction?.preprocessing_steps && (
-            <div className="bg-gray-800 rounded-xl p-6 border border-gray-700">
-              <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-                <Info className="w-5 h-5 text-blue-500" />
-                Preprocessing Steps
-              </h3>
-              <ul className="space-y-2">
-                {prediction.preprocessing_steps.map((step, idx) => (
-                  <li key={idx} className="text-sm text-gray-300 flex items-start gap-2">
-                    <span className="text-blue-500 font-mono">{idx + 1}.</span>
-                    {step}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
           {/* Prediction Result */}
           {prediction && (
             <div className="bg-gray-800 rounded-xl p-6 border border-gray-700">
               <h3 className="text-lg font-semibold text-white mb-4">Prediction Result</h3>
               
-              {prediction.success && prediction.model_trained ? (
+              {prediction.success ? (
                 <div className="space-y-4">
                   {/* Main Prediction */}
                   <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4">
@@ -276,7 +253,7 @@ const LiveClassifier = () => {
                       {prediction.predicted_class}
                     </p>
                     <p className="text-lg text-gray-300 mt-2">
-                      Confidence: {prediction.confidence_percentage}
+                      Confidence: {(prediction.confidence * 100).toFixed(2)}%
                     </p>
                     
                     {/* Confidence Bar */}
@@ -289,13 +266,16 @@ const LiveClassifier = () => {
                   </div>
 
                   {/* Top 5 Predictions */}
-                  {prediction.top_5_predictions && (
+                  {prediction.all_probabilities && (
                     <div>
                       <p className="text-sm font-medium text-gray-400 mb-3">
                         Top 5 Predictions
                       </p>
                       <div className="space-y-2">
-                        {Object.entries(prediction.top_5_predictions).map(([fruit, prob]) => (
+                        {Object.entries(prediction.all_probabilities)
+                          .sort(([, a], [, b]) => b - a)
+                          .slice(0, 5)
+                          .map(([fruit, prob]) => (
                           <div key={fruit} className="flex items-center gap-3">
                             <span className="text-sm text-gray-300 w-24 capitalize">
                               {fruit}
@@ -316,18 +296,13 @@ const LiveClassifier = () => {
                   )}
                 </div>
               ) : (
-                <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4">
-                  <p className="text-yellow-400">{prediction.message}</p>
-                  {prediction.available_models && prediction.available_models.length > 0 && (
-                    <p className="text-sm text-gray-400 mt-2">
-                      Available models: {prediction.available_models.join(', ')}
-                    </p>
-                  )}
+                <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4">
+                  <p className="text-red-400">{prediction.error || 'Prediction failed'}</p>
                 </div>
               )}
 
               <div className="mt-4 text-xs text-gray-500">
-                Model used: {prediction.model_used || selectedModel}
+                Model used: {prediction.model || selectedModel}
               </div>
             </div>
           )}

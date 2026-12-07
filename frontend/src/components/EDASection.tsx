@@ -1,50 +1,18 @@
 import { useState, useEffect } from 'react'
 import { Database, BarChart3, Image as ImageIcon, Loader, AlertCircle } from 'lucide-react'
-
-interface EDAData {
-  target_classes?: string[]
-  num_classes?: number
-  total_images?: number
-  train?: {
-    class_counts: Record<string, number>
-    total_images: number
-  }
-  validation?: {
-    class_counts: Record<string, number>
-    total_images: number
-  }
-  common_dimensions?: Array<{ size: string; count: number }>
-  common_modes?: Array<{ mode: string; count: number }>
-  visualizations?: {
-    class_distribution: string | null
-    sample_grid: string | null
-  }
-  preprocessing?: {
-    target_size: [number, number]
-    color_mode: string
-    normalization: string
-    augmentation: {
-      enabled: boolean
-      techniques: string[]
-    }
-    train_val_split: string
-  }
-}
+import { getEda, API_URL, type EdaData } from '../api'
 
 const EDASection = () => {
-  const [edaData, setEdaData] = useState<EDAData | null>(null)
+  const [edaData, setEdaData] = useState<EdaData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    fetch('http://localhost:8000/eda')
-      .then(res => {
-        if (!res.ok) throw new Error('EDA data not available')
-        return res.json()
-      })
+    getEda()
       .then(data => {
         setEdaData(data)
         setLoading(false)
+        setError(null)
       })
       .catch(err => {
         setError(err.message)
@@ -69,6 +37,12 @@ const EDASection = () => {
           Please run the EDA script first: <code className="bg-gray-800 px-2 py-1 rounded">python backend/scripts/eda.py</code>
         </p>
         <p className="text-sm text-gray-400">{error}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-4 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg"
+        >
+          Retry
+        </button>
       </div>
     )
   }
@@ -123,13 +97,13 @@ const EDASection = () => {
                 <div key={fruit} className="space-y-1">
                   <div className="flex justify-between text-sm">
                     <span className="text-gray-300 capitalize">{fruit}</span>
-                    <span className="text-gray-400">{count} images</span>
+                    <span className="text-gray-400">{count as number} images</span>
                   </div>
                   <div className="bg-gray-700 rounded-full h-2 overflow-hidden">
                     <div
                       className="bg-green-500 h-full transition-all"
                       style={{
-                        width: `${(count / (edaData.train?.total_images || 1)) * 100}%`
+                        width: `${((count as number) / (edaData.train?.total_images || 1)) * 100}%`
                       }}
                     />
                   </div>
@@ -149,7 +123,7 @@ const EDASection = () => {
           {edaData.common_dimensions && (
             <div className="space-y-3">
               <p className="text-sm text-gray-400 mb-4">Most common image sizes:</p>
-              {edaData.common_dimensions.map((dim, idx) => (
+              {edaData.common_dimensions.map((dim: { size: string; count: number }, idx: number) => (
                 <div key={idx} className="flex items-center justify-between p-3 bg-gray-700/50 rounded-lg">
                   <span className="text-gray-300 font-mono">{dim.size}</span>
                   <span className="text-blue-400">{dim.count} images</span>
@@ -158,7 +132,7 @@ const EDASection = () => {
               
               <div className="mt-4 pt-4 border-t border-gray-700">
                 <p className="text-xs text-gray-400">Color Modes:</p>
-                {edaData.common_modes?.map((mode, idx) => (
+                {edaData.common_modes?.map((mode: { mode: string; count: number }, idx: number) => (
                   <div key={idx} className="flex justify-between text-sm mt-2">
                     <span className="text-gray-300">{mode.mode}</span>
                     <span className="text-gray-400">{mode.count} images</span>
@@ -177,7 +151,7 @@ const EDASection = () => {
             <div className="bg-gray-800 rounded-xl p-6 border border-gray-700">
               <h3 className="text-lg font-semibold text-white mb-4">Class Distribution Plot</h3>
               <img
-                src={`http://localhost:8000${edaData.visualizations.class_distribution}`}
+                src={`${API_URL}${edaData.visualizations.class_distribution}`}
                 alt="Class Distribution"
                 className="w-full rounded-lg"
               />
@@ -188,7 +162,7 @@ const EDASection = () => {
             <div className="bg-gray-800 rounded-xl p-6 border border-gray-700">
               <h3 className="text-lg font-semibold text-white mb-4">Sample Images Grid</h3>
               <img
-                src={`http://localhost:8000${edaData.visualizations.sample_grid}`}
+                src={`${API_URL}${edaData.visualizations.sample_grid}`}
                 alt="Sample Grid"
                 className="w-full rounded-lg"
               />
@@ -234,7 +208,7 @@ const EDASection = () => {
                 </div>
                 {edaData.preprocessing.augmentation.enabled && (
                   <ul className="mt-3 space-y-1">
-                    {edaData.preprocessing.augmentation.techniques.map((technique, idx) => (
+                    {edaData.preprocessing.augmentation.techniques.map((technique: string, idx: number) => (
                       <li key={idx} className="text-sm text-gray-300 flex items-start gap-2">
                         <span className="text-green-500">✓</span>
                         {technique}
@@ -259,7 +233,7 @@ const EDASection = () => {
         <div className="bg-gray-800 rounded-xl p-6 border border-gray-700">
           <h3 className="text-lg font-semibold text-white mb-4">Target Fruit Classes</h3>
           <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
-            {edaData.target_classes.map((fruit, idx) => (
+            {edaData.target_classes.map((fruit: string, idx: number) => (
               <div
                 key={idx}
                 className="bg-gradient-to-br from-purple-600/20 to-blue-600/20 border border-purple-500/30 rounded-lg p-3 text-center"

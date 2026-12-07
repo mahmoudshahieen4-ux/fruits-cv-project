@@ -1,16 +1,6 @@
 import { useState, useEffect } from 'react'
 import { TrendingUp, Loader, AlertCircle, CheckCircle, XCircle, Clock, Layers } from 'lucide-react'
-
-interface Model {
-  name: string
-  display_name: string
-  available: boolean
-  architecture?: {
-    layers: number
-    params: string
-    year: number
-  }
-}
+import { getModels, type Model } from '../api'
 
 interface ComparisonData {
   model_name: string
@@ -34,16 +24,21 @@ interface ModelsData {
 const ModelsComparison = () => {
   const [modelsData, setModelsData] = useState<ModelsData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    fetch('http://localhost:8000/models')
-      .then(res => res.json())
-      .then(data => {
+    getModels()
+      .then(async () => {
+        // Fetch the full /models response which includes comparison data
+        const res = await fetch('http://localhost:8000/models')
+        const data = await res.json()
         setModelsData(data)
         setLoading(false)
+        setError(null)
       })
       .catch(err => {
         console.error('Error loading models:', err)
+        setError(err.message)
         setLoading(false)
       })
   }, [])
@@ -61,6 +56,13 @@ const ModelsComparison = () => {
       <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-8 text-center">
         <AlertCircle className="w-16 h-16 text-red-400 mx-auto mb-4" />
         <h3 className="text-xl font-semibold text-red-400">Failed to load models data</h3>
+        <p className="text-sm text-gray-400 mt-2">{error}</p>
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-4 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg"
+        >
+          Retry
+        </button>
       </div>
     )
   }
@@ -205,7 +207,7 @@ const ModelsComparison = () => {
               </tr>
             </thead>
             <tbody>
-              {modelsData.comparison
+              {[...modelsData.comparison]
                 .sort((a, b) => (b.val_accuracy || 0) - (a.val_accuracy || 0))
                 .map((model, idx) => (
                   <tr
