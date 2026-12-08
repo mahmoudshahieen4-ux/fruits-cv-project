@@ -1,1 +1,0 @@
-﻿# Fruits CV Project Backend
