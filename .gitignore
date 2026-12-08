@@ -1,53 +1,161 @@
-# Python
+# ===================================
+# Fruits CV Project - .gitignore
+# ===================================
+
+# ============ Python ============
+# Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
-.Python
 
-# Virtual Environment
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
 .venv/
 venv/
 ENV/
 env/
+.virtualenv/
 
-# IDE
-.vscode/
+# PyCharm
 .idea/
-*.swp
-*.swo
-*~
 
-# Data
-data/
-
-# Models (keep .keras extension models out of git)
-backend/saved_models/*.keras
-backend/saved_models/*.h5
-
-# Allow JSON files in saved_models
-!backend/saved_models/*.json
-
-# Logs
-*.log
-logs/
-
-# OS
-.DS_Store
-Thumbs.db
+# VS Code
+.vscode/
 
 # Jupyter Notebook
-.ipynb_checkpoints
+.ipynb_checkpoints/
+*.ipynb
 
-# PyTensor/TensorFlow
-.tensorboard/
-
-# Testing
+# pytest
 .pytest_cache/
 .coverage
 htmlcov/
 
-# Distribution / packaging
-dist/
-build/
-*.egg-info/
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# ============ Project Specific ============
+# Data files (too large for Git)
+data/train/
+data/val/
+data/test/
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.bmp
+*.webp
+
+# Trained models (large files)
+backend/saved_models/*.keras
+backend/saved_models/*.h5
+backend/saved_models/*.weights.h5
+
+# Training outputs
+backend/eval_output/*.json
+backend/eval_output/*.png
+backend/eda_output/*.json
+backend/eda_output/*.png
+
+# Logs
+*.log
+*_log.txt
+backend/preprocessing_log.txt
+backend/training_*.log
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+*~
+.DS_Store
+
+# Damaged/backup files
+*.damaged
+*_backup.*
+*_clean.*
+*_test.*
+write_*.py
+
+# Git backup (if exists)
+.git_backup/
+
+# ============ Node.js / Frontend ============
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Production build
+frontend/dist/
+frontend/build/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# ============ System Files ============
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Linux
+*~
+.directory
+
+# ============ IDEs ============
+# Eclipse
+.project
+.classpath
+.settings/
+
+# NetBeans
+nbproject/
+
+# ============ Keep Examples ============
+# Allow example/template files
+!.env.example
+!backend/saved_models/.gitkeep
+!backend/eval_output/.gitkeep
+!backend/eda_output/.gitkeep
+
+# ============ Documentation ============
+# Keep only main guide
+!PROJECT_COMPLETE_GUIDE.md
+!README.md
+
+# Exclude all other MD files except the main ones
+*.md
+!PROJECT_COMPLETE_GUIDE.md
+!README.md
+!frontend/README.md
