@@ -29,14 +29,15 @@ interface ValidationError {
 const LiveClassifier = () => {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [selectedModel, setSelectedModel] = useState<string>('');
+  const [selectedModel, setSelectedModel] = useState<string>("");
   const [models, setModels] = useState<Model[]>([]);
   const [prediction, setPrediction] = useState<PredictionResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [loadingModels, setLoadingModels] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [validationWarning, setValidationWarning] = useState<ValidationError | null>(null);
+  const [validationWarning, setValidationWarning] =
+    useState<ValidationError | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Validate image file
@@ -44,7 +45,7 @@ const LiveClassifier = () => {
     // Check type
     if (!ALLOWED_TYPES.includes(file.type)) {
       return {
-        type: 'error',
+        type: "error",
         message: `Invalid file type. Allowed: JPG, PNG, WebP, GIF, BMP`,
       };
     }
@@ -52,22 +53,22 @@ const LiveClassifier = () => {
     // Check size
     if (file.size > MAX_FILE_SIZE) {
       return {
-        type: 'error',
+        type: "error",
         message: `File too large. Maximum size: ${MAX_FILE_SIZE / (1024 * 1024)}MB`,
       };
     }
 
     if (file.size === 0) {
       return {
-        type: 'error',
-        message: 'File is empty',
+        type: "error",
+        message: "File is empty",
       };
     }
 
     // Warning for large files (but still allowed)
     if (file.size > 2 * 1024 * 1024) {
       return {
-        type: 'warning',
+        type: "warning",
         message: `Large file (${(file.size / (1024 * 1024)).toFixed(1)}MB). Upload may take longer.`,
       };
     }
@@ -79,42 +80,39 @@ const LiveClassifier = () => {
   const getFriendlyErrorMessage = (error: unknown): string => {
     if (error instanceof Error) {
       const msg = error.message;
-      
-      if (msg.includes('Model not trained') || msg.includes('not trained yet')) {
-        return 'This model is not trained yet. Please select another model.';
+
+      if (
+        msg.includes("Model not trained") ||
+        msg.includes("not trained yet")
+      ) {
+        return "This model is not trained yet. Please select another model.";
       }
-      if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
-        return 'Cannot connect to server. Please make sure the backend is running on port 8000.';
+      if (msg.includes("Failed to fetch") || msg.includes("NetworkError")) {
+        return "Cannot connect to server. Please make sure the backend is running on port 8000.";
       }
-      if (msg.includes('413') || msg.includes('too large')) {
-        return 'Image file is too large. Please use an image smaller than 5MB.';
+      if (msg.includes("413") || msg.includes("too large")) {
+        return "Image file is too large. Please use an image smaller than 5MB.";
       }
-      if (msg.includes('Invalid or corrupted') || msg.includes('invalid image')) {
-        return 'The image file is corrupted or invalid. Please try another image.';
+      if (
+        msg.includes("Invalid or corrupted") ||
+        msg.includes("invalid image")
+      ) {
+        return "The image file is corrupted or invalid. Please try another image.";
       }
-      if (msg.includes('429') || msg.includes('rate limit')) {
-        return 'Too many requests. Please wait a moment and try again.';
+      if (msg.includes("429") || msg.includes("rate limit")) {
+        return "Too many requests. Please wait a moment and try again.";
       }
-      if (msg.includes('dimensions too large')) {
-        return 'Image dimensions are too large. Maximum: 5000x5000 pixels.';
+      if (msg.includes("dimensions too large")) {
+        return "Image dimensions are too large. Maximum: 5000x5000 pixels.";
       }
-      if (msg.includes('Invalid file type')) {
-        return 'Invalid file type. Please upload a JPG, PNG, WebP, GIF, or BMP image.';
+      if (msg.includes("Invalid file type")) {
+        return "Invalid file type. Please upload a JPG, PNG, WebP, GIF, or BMP image.";
       }
-      
+
       return msg;
     }
-    return 'An unexpected error occurred. Please try again.';
+    return "An unexpected error occurred. Please try again.";
   };
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [selectedModel, setSelectedModel] = useState<string>("");
-  const [models, setModels] = useState<Model[]>([]);
-  const [prediction, setPrediction] = useState<PredictionResult | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const [loadingModels, setLoadingModels] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Load available models on mount
   useEffect(() => {
@@ -139,19 +137,19 @@ const LiveClassifier = () => {
     // Reset states
     setValidationWarning(null);
     setError(null);
-    
+
     // Validate file
     const validation = validateImage(file);
-    
+
     if (validation) {
-      if (validation.type === 'error') {
+      if (validation.type === "error") {
         setError(validation.message);
         return;
-      } else if (validation.type === 'warning') {
+      } else if (validation.type === "warning") {
         setValidationWarning(validation);
       }
     }
-    
+
     // Load image to check dimensions
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -159,22 +157,24 @@ const LiveClassifier = () => {
       img.onload = () => {
         // Check dimensions
         if (img.width > MAX_DIMENSIONS || img.height > MAX_DIMENSIONS) {
-          setError(`Image dimensions too large. Maximum: ${MAX_DIMENSIONS}x${MAX_DIMENSIONS}px. Current: ${img.width}x${img.height}px`);
+          setError(
+            `Image dimensions too large. Maximum: ${MAX_DIMENSIONS}x${MAX_DIMENSIONS}px. Current: ${img.width}x${img.height}px`,
+          );
           return;
         }
-        
+
         // All validations passed
         setSelectedImage(e.target?.result as string);
         setSelectedFile(file);
         setPrediction(null);
       };
       img.onerror = () => {
-        setError('Failed to load image. The file may be corrupted.');
+        setError("Failed to load image. The file may be corrupted.");
       };
       img.src = e.target?.result as string;
     };
     reader.onerror = () => {
-      setError('Failed to read file.');
+      setError("Failed to read file.");
     };
     reader.readAsDataURL(file);
   };
@@ -218,10 +218,6 @@ const LiveClassifier = () => {
         all_probabilities: {},
         error: friendlyMessage,
       });
-    } finally {
-      setIsLoading(false);
-    }
-  };
     } finally {
       setIsLoading(false);
     }
@@ -296,12 +292,14 @@ const LiveClassifier = () => {
               }}
               className="hidden"
             />
-            
+
             {/* Validation Warning */}
             {validationWarning && (
               <div className="mt-4 bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3 flex items-start gap-2">
                 <AlertCircle className="w-5 h-5 text-yellow-400 flex-shrink-0 mt-0.5" />
-                <p className="text-sm text-yellow-300">{validationWarning.message}</p>
+                <p className="text-sm text-yellow-300">
+                  {validationWarning.message}
+                </p>
               </div>
             )}
           </div>
