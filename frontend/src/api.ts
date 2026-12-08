@@ -2,6 +2,10 @@ const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 export { API_URL };
 
+// Request timeout in milliseconds
+const REQUEST_TIMEOUT = 30000; // 30 seconds
+const MAX_RETRIES = 2; // Retry failed requests twice
+
 export interface Model {
   name: string;
   display_name: string;
@@ -56,8 +60,69 @@ export interface PredictionResult {
   error?: string;
 }
 
+/**
+ * Fetch with timeout support
+ */
+async function fetchWithTimeout(
+  url: string,
+  options?: RequestInit,
+  timeout = REQUEST_TIMEOUT
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeout);
+
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    clearTimeout(timeoutId);
+    return res;
+  } catch (err) {
+    clearTimeout(timeoutId);
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error("Request timeout. Please try again.");
+    }
+    throw err;
+  }
+}
+
+/**
+ * Fetch with retry logic for server errors
+ */
+async function fetchWithRetry(
+  url: string,
+  options?: RequestInit,
+  retries = MAX_RETRIES
+): Promise<Response> {
+  for (let i = 0; i <= retries; i++) {
+    try {
+      const res = await fetchWithTimeout(url, options);
+
+      // If successful or client error (4xx), return immediately
+      if (res.ok || (res.status >= 400 && res.status < 500)) {
+        return res;
+      }
+
+      // Server error (5xx), retry if we have attempts left
+      if (i < retries) {
+        const delay = 1000 * (i + 1); // Exponential backoff: 1s, 2s
+        await new Promise((r) => setTimeout(r, delay));
+        continue;
+      }
+
+      return res;
+    } catch (err) {
+      if (i === retries) throw err;
+
+      // Network error, retry
+      const delay = 1000 * (i + 1);
+      await new Promise((r) => setTimeout(r, delay));
+    }
+  }
+
+  throw new Error("Max retries reached");
+}
+
 export async function getModels(): Promise<Model[]> {
-  const res = await fetch(`${API_URL}/models`);
+  const res = await fetchWithRetry(`${API_URL}/models`);
   if (!res.ok) {
     throw new Error(`Failed to fetch models: ${res.status} ${res.statusText}`);
   }
@@ -66,7 +131,7 @@ export async function getModels(): Promise<Model[]> {
 }
 
 export async function getEda(): Promise<EdaData> {
-  const res = await fetch(`${API_URL}/eda`);
+  const res = await fetchWithRetry(`${API_URL}/eda`);
   if (!res.ok) {
     throw new Error(`Failed to fetch EDA data: ${res.status} ${res.statusText}`);
   }
@@ -81,7 +146,7 @@ export async function predict(
   formData.append("file", file);
   formData.append("model_name", modelName);
 
-  const res = await fetch(`${API_URL}/predict`, {
+  const res = await fetchWithRetry(`${API_URL}/predict`, {
     method: "POST",
     body: formData,
   });
@@ -90,6 +155,11 @@ export async function predict(
     // Model not trained
     const errorData = await res.json();
     throw new Error(errorData.detail?.message || "Model not trained yet");
+  }
+
+  if (res.status === 429) {
+    // Rate limit exceeded
+    throw new Error("Too many requests. Please wait a moment and try again.");
   }
 
   if (!res.ok) {
