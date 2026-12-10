@@ -112,11 +112,14 @@ const ModelsComparison = () => {
         <div className="bg-gradient-to-br from-orange-600 to-orange-700 rounded-xl p-6 text-white">
           <div className="text-3xl font-bold">
             {hasComparison
-              ? Math.max(
-                  ...modelsData.comparison.map((m) => m.val_accuracy || 0),
-                ).toFixed(2)
+              ? (
+                  Math.max(
+                    ...modelsData.comparison.map((m) => m.val_accuracy || 0),
+                  ) * 100
+                ).toFixed(2) + "%"
               : "N/A"}
           </div>
+          <div className="text-orange-100 text-sm mt-1">Best Val Accuracy</div>
           <div className="text-orange-100 text-sm mt-1">Best Accuracy</div>
         </div>
       </div>
