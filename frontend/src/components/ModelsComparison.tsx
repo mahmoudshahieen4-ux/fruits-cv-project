@@ -33,7 +33,6 @@ const ModelsComparison = () => {
   const [modelsData, setModelsData] = useState<ModelsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [modelsError, setModelsError] = useState<string | null>(null);
   
   useEffect(() => {
     // Fetch full models data with comparison
