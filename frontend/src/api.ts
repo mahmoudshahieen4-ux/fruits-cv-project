@@ -138,18 +138,17 @@ export async function getEda(): Promise<EdaData> {
   return res.json();
 }
 
-export async function predict(
-  file: File,
-  modelName: string
-): Promise<PredictionResult> {
+export async function predict(file: File, modelName: string): Promise<PredictionResult> {
   const formData = new FormData();
   formData.append("file", file);
-  formData.append("model_name", modelName);
 
-  const res = await fetchWithRetry(`${API_URL}/predict`, {
-    method: "POST",
-    body: formData,
-  });
+  const res = await fetchWithRetry(
+    `${API_URL}/predict?model_name=${encodeURIComponent(modelName)}`,
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
 
   if (res.status === 409) {
     // Model not trained
