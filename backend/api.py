@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 import numpy as np
 from PIL import Image
 import io
+from json_utils import read_json_any_encoding
 
 # Add backend to path
 backend_dir = Path(__file__).parent
