@@ -288,12 +288,8 @@ async def get_eda_data():
             "color_mode": "RGB",
             "normalization": "Model-specific preprocessing (VGG16, ResNet, DenseNet, InceptionV3)",
             "augmentation": {
-                "enabled": True,
-                "techniques": [
-                    "RandomFlip (horizontal)",
-                    "RandomRotation (20%)",
-                    "RandomZoom (20%)"
-                ]
+                "enabled": False,
+                "techniques": []
             },
             "train_val_split": "70% training, 15% validation, 15% test"
         }
