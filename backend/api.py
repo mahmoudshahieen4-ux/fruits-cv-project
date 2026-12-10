@@ -485,7 +485,7 @@ def gradcam_visualization(
     # Import gradcam module
     sys.path.insert(0, str(backend_dir))
     from gradcam import generate_gradcam
-    from models import CustomCNN, ResNet101Model, DenseNet121Model, InceptionV3Model
+    from models import CustomCNN, VGG16Model, ResNet101Model, DenseNet121Model, InceptionV3Model
     
     # Validate model name
     if model_name not in MODEL_NAMES:
@@ -579,8 +579,7 @@ async def compare_models():
         )
     
     try:
-        with open(comparison_path, 'r') as f:
-            comparison_data = json.load(f)
+        comparison_data = read_json_any_encoding(COMPARISON_FILE)
         return comparison_data
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error loading comparison data: {str(e)}")
