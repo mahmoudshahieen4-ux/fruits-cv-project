@@ -1,254 +1,229 @@
 """
-vgg16.py
-========
-Train a VGG16 transfer-learning model on the 9-class fruits dataset, using the
-SAME splits produced by backend/scripts/preprocessing.py (splits.json).
+VGG16 transfer learning model for Fruits CV Classification
+Two-phase training: feature extraction + fine-tuning (block5)
 
-Place at : backend/scripts/vgg16.py
-Run from : the project root (fruits-cv-project/)
+Follows the same interface as ResNet101Model / DenseNet121Model so it plugs
+into train_models.py, evaluate_models.py and api.py.
 
-    python backend/scripts/preprocessing.py     # once: builds splits.json
-    python backend/scripts/vgg16.py
-
-Outputs (inside backend/saved_models/):
-    vgg16_best.keras          best model (by val_accuracy)
-    models_comparison.json    "vgg16" entry added/updated -> served by /models
-                              -> shown in the frontend (Models Comparison tab)
-Also writes backend/eval_output/vgg16_history.json
-
-Preprocessing
--------------
-Images go through tf.keras.applications.vgg16.preprocess_input
-(RGB -> BGR + ImageNet mean subtraction), NOT /255. The API must apply the
-same function at predict time: add 'vgg16' to get_preprocessing_function() in
-scripts/preprocessing.py (see the note at the bottom of this file).
+Preprocessing: tf.keras.applications.vgg16.preprocess_input (RGB -> BGR + mean
+subtraction). It is applied OUTSIDE the model (data pipeline in training,
+preprocess_single_image() in the API), see scripts/preprocessing.py.
 """
-import json
 import sys
-import time
+import json
 from pathlib import Path
-
 import tensorflow as tf
 from tensorflow import keras
 from tensorflow.keras import layers, Model
 from tensorflow.keras.applications import VGG16
-from tensorflow.keras.applications.vgg16 import preprocess_input
 from tensorflow.keras.callbacks import ModelCheckpoint, EarlyStopping, ReduceLROnPlateau
 
-# Make backend/ importable (config.py) and backend/scripts/ (preprocessing.py)
-BACKEND_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(BACKEND_DIR))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from config import (  # noqa: E402
-    IMG_SIZE, BATCH_SIZE, SEED, NUM_CLASSES,
-    SAVED_MODELS_DIR, EVAL_OUTPUT_DIR, COMPARISON_FILE,
+# Add parent directory to path
+sys.path.append(str(Path(__file__).parent.parent))
+from config import (
+    IMG_SIZE, NUM_CLASSES, SAVED_MODELS_DIR, EVAL_OUTPUT_DIR, COMPARISON_FILE
 )
-from preprocessing import load_splits, get_class_names  # noqa: E402
-
-# --------------------------------------------------------------------------
-# Settings
-# --------------------------------------------------------------------------
-EPOCHS_HEAD = 8      # phase 1: train only the new classifier head
-EPOCHS_FINE = 5      # phase 2: fine-tune block5
-LR_HEAD = 1e-3
-LR_FINE = 1e-5
-
-MODEL_NAME = "vgg16"
-MODEL_PATH = SAVED_MODELS_DIR / "vgg16_best.keras"
-HISTORY_PATH = EVAL_OUTPUT_DIR / "vgg16_history.json"
-
-AUTOTUNE = tf.data.AUTOTUNE
+from json_utils import read_json_any_encoding, write_json_utf8
 
 
-# --------------------------------------------------------------------------
-# Data (same splits.json + same 9 classes as every other model)
-# --------------------------------------------------------------------------
-def load_datasets(batch_size=BATCH_SIZE):
-    splits = load_splits()                       # absolute paths from splits.json
-    class_names = get_class_names()              # the 9 TARGET_CLASSES, fixed order
-    label_map = {c: i for i, c in enumerate(class_names)}
+class VGG16Model:
+    """VGG16 with two-phase transfer learning"""
 
-    def read_and_prep(path, label):
-        img = tf.io.read_file(path)
-        img = tf.image.decode_jpeg(img, channels=3)
-        img = tf.image.resize(img, IMG_SIZE)
-        img = preprocess_input(img)              # VGG16-specific
-        return img, label
+    def __init__(self, input_shape=(160, 160, 3), num_classes=NUM_CLASSES):
+        self.input_shape = input_shape
+        self.num_classes = num_classes
+        self.model = None
+        self.history_phase1 = None
+        self.history_phase2 = None
 
-    def make_ds(paths, shuffle):
-        labels = [label_map[Path(p).parent.name] for p in paths]
-        ds = tf.data.Dataset.from_tensor_slices((paths, labels))
-        if shuffle:
-            ds = ds.shuffle(len(paths), seed=SEED, reshuffle_each_iteration=True)
-        ds = ds.map(read_and_prep, num_parallel_calls=AUTOTUNE)
-        return ds.batch(batch_size).prefetch(AUTOTUNE)
+    def build_model(self, trainable_base=False):
+        """Build VGG16 model with custom head (GAP -> Dense 256 -> Dropout -> Softmax)"""
+        base_model = VGG16(
+            include_top=False,
+            weights='imagenet',
+            input_shape=self.input_shape,
+        )
+        base_model.trainable = trainable_base
 
-    train_ds = make_ds(splits["train"], shuffle=True)
-    val_ds = make_ds(splits["val"], shuffle=False)
-    test_ds = make_ds(splits["test"], shuffle=False)
-    return train_ds, val_ds, test_ds, class_names
+        inputs = layers.Input(shape=self.input_shape)
+        x = base_model(inputs, training=False)
+        x = layers.GlobalAveragePooling2D()(x)
+        x = layers.Dense(256, activation='relu')(x)
+        x = layers.Dropout(0.5)(x)
+        outputs = layers.Dense(self.num_classes, activation='softmax')(x)
 
+        self.model = Model(inputs=inputs, outputs=outputs, name='vgg16_fruits')
+        return self.model
 
-# --------------------------------------------------------------------------
-# Model
-# --------------------------------------------------------------------------
-def build_model(num_classes=NUM_CLASSES):
-    augmentation = keras.Sequential(
-        [
-            layers.RandomFlip("horizontal"),
-            layers.RandomRotation(0.2),
-            layers.RandomZoom(0.2),
-        ],
-        name="augmentation",
-    )
+    def _compile(self, learning_rate):
+        # Labels come from create_dataloaders() as integer ids -> sparse loss
+        self.model.compile(
+            optimizer=keras.optimizers.Adam(learning_rate=learning_rate),
+            loss='sparse_categorical_crossentropy',
+            metrics=['accuracy']
+        )
 
-    base = VGG16(weights="imagenet", include_top=False, input_shape=IMG_SIZE + (3,))
-    base.trainable = False                       # phase 1: frozen
+    def train_model(self, train_ds, val_ds, epochs_phase1=8, epochs_phase2=5):
+        """
+        Two-phase training:
+        Phase 1: Feature extraction (base frozen)
+        Phase 2: Fine-tuning (block5 unfrozen, low LR)
+        """
+        model_path = SAVED_MODELS_DIR / "vgg16_best.keras"
 
-    inputs = keras.Input(shape=IMG_SIZE + (3,))
-    x = augmentation(inputs)                     # active only during training
-    x = base(x, training=False)
-    x = layers.GlobalAveragePooling2D()(x)
-    x = layers.Dense(256, activation="relu")(x)
-    x = layers.Dropout(0.5)(x)
-    outputs = layers.Dense(num_classes, activation="softmax")(x)
+        # One checkpoint object for both phases so "best" carries over and
+        # phase 2 can never overwrite a better phase-1 model.
+        checkpoint = ModelCheckpoint(
+            str(model_path),
+            monitor='val_accuracy',
+            save_best_only=True,
+            mode='max',
+            verbose=1
+        )
 
-    model = Model(inputs, outputs, name="vgg16_fruits")
-    return model, base
+        # ---- Phase 1 ----
+        print("\n" + "=" * 70)
+        print("PHASE 1: Feature Extraction (base frozen)")
+        print("=" * 70)
 
+        if self.model is None:
+            self.build_model(trainable_base=False)
 
-def compile_model(model, lr):
-    # Labels are integer class ids -> sparse loss (same as the other models)
-    model.compile(
-        optimizer=keras.optimizers.Adam(learning_rate=lr),
-        loss="sparse_categorical_crossentropy",
-        metrics=["accuracy"],
-    )
+        self._compile(1e-3)
 
+        history1 = self.model.fit(
+            train_ds,
+            validation_data=val_ds,
+            epochs=epochs_phase1,
+            callbacks=[
+                checkpoint,
+                EarlyStopping(monitor='val_accuracy', mode='max', patience=3,
+                              restore_best_weights=True, verbose=1),
+                ReduceLROnPlateau(monitor='val_loss', factor=0.5, patience=2,
+                                  min_lr=1e-7, verbose=1),
+            ],
+            verbose=1
+        )
+        self.history_phase1 = history1.history
 
-def make_callbacks(patience, lr_patience):
-    return [
-        EarlyStopping(monitor="val_accuracy", mode="max", patience=patience,
-                      restore_best_weights=True, verbose=1),
-        ReduceLROnPlateau(monitor="val_loss", factor=0.5, patience=lr_patience,
-                          min_lr=1e-7, verbose=1),
-    ]
+        # ---- Phase 2 ----
+        print("\n" + "=" * 70)
+        print("PHASE 2: Fine-Tuning (block5 unfrozen)")
+        print("=" * 70)
 
+        base_model = self.model.get_layer('vgg16')
+        base_model.trainable = True
+        for layer in base_model.layers:
+            layer.trainable = layer.name.startswith('block5')
 
-# --------------------------------------------------------------------------
-# Save numbers where the backend/frontend read them
-# --------------------------------------------------------------------------
-def read_json_any_encoding(path):
-    """models_comparison.json may be UTF-16 (PowerShell) or UTF-8."""
-    raw = Path(path).read_bytes()
-    for enc in ("utf-8-sig", "utf-16"):
-        try:
-            return json.loads(raw.decode(enc))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            continue
-    raise ValueError(f"Could not decode JSON file: {path}")
+        # Recompile after changing trainable flags, lower LR
+        self._compile(1e-5)
 
+        history2 = self.model.fit(
+            train_ds,
+            validation_data=val_ds,
+            epochs=epochs_phase2,
+            callbacks=[
+                checkpoint,
+                EarlyStopping(monitor='val_accuracy', mode='max', patience=2,
+                              restore_best_weights=True, verbose=1),
+                ReduceLROnPlateau(monitor='val_loss', factor=0.5, patience=1,
+                                  min_lr=1e-7, verbose=1),
+            ],
+            verbose=1
+        )
+        self.history_phase2 = history2.history
 
-def save_comparison_entry(entry):
-    comparison = []
-    if COMPARISON_FILE.exists():
-        comparison = read_json_any_encoding(COMPARISON_FILE)
-    comparison = [c for c in comparison if c.get("model_name") != MODEL_NAME]
-    comparison.append(entry)
-    COMPARISON_FILE.write_text(json.dumps(comparison, indent=2), encoding="utf-8")
+        history_path = EVAL_OUTPUT_DIR / "vgg16_history.json"
+        with open(history_path, 'w', encoding='utf-8') as f:
+            json.dump({
+                'phase1': self.history_phase1,
+                'phase2': self.history_phase2
+            }, f, indent=2)
 
+        print("\n[+] Training complete!")
+        print(f"    Model saved: {model_path}")
+        print(f"    History saved: {history_path}")
 
-# --------------------------------------------------------------------------
-# Main
-# --------------------------------------------------------------------------
-def main():
-    SAVED_MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    EVAL_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    tf.keras.utils.set_random_seed(SEED)
+        return {'phase1': self.history_phase1, 'phase2': self.history_phase2}
 
-    train_ds, val_ds, test_ds, class_names = load_datasets()
-    print(f"[info] classes ({len(class_names)}): {class_names}")
+    def fine_tune(self, train_ds, val_ds, epochs=5):
+        """Alias for train_model phase 2"""
+        return self.train_model(train_ds, val_ds, epochs_phase1=0, epochs_phase2=epochs)
 
-    model, base = build_model(len(class_names))
+    def evaluate_model(self, test_ds):
+        """Evaluate model on test set"""
+        if self.model is None:
+            raise ValueError("Model not built or trained yet")
 
-    # One checkpoint shared by both phases: phase 2 can never overwrite a
-    # better phase-1 model.
-    checkpoint = ModelCheckpoint(
-        str(MODEL_PATH), monitor="val_accuracy", mode="max",
-        save_best_only=True, verbose=1,
-    )
-    start = time.time()
+        print("\n[*] Evaluating VGG16...")
+        results = self.model.evaluate(test_ds, verbose=1)
 
-    # ---- Phase 1: classifier head only -----------------------------------
-    print("\n===== Phase 1: training classifier head =====")
-    compile_model(model, LR_HEAD)
-    h1 = model.fit(
-        train_ds, validation_data=val_ds, epochs=EPOCHS_HEAD,
-        callbacks=[checkpoint] + make_callbacks(patience=3, lr_patience=2),
-    )
+        metrics = {
+            'test_loss': float(results[0]),
+            'test_accuracy': float(results[1])
+        }
+        print("[+] Evaluation complete!")
+        print(f"    Test Loss: {metrics['test_loss']:.4f}")
+        print(f"    Test Accuracy: {metrics['test_accuracy']:.4f}")
+        return metrics
 
-    # ---- Phase 2: fine-tune block5 ---------------------------------------
-    print("\n===== Phase 2: fine-tuning block5 =====")
-    base.trainable = True
-    for layer in base.layers:
-        layer.trainable = layer.name.startswith("block5")
-    compile_model(model, LR_FINE)               # recompile after changing trainable
-    h2 = model.fit(
-        train_ds, validation_data=val_ds, epochs=EPOCHS_FINE,
-        callbacks=[checkpoint] + make_callbacks(patience=2, lr_patience=1),
-    )
+    def save_comparison_entry(self, val_ds, test_ds=None,
+                              training_time_minutes=None, history=None):
+        """
+        Evaluate the BEST saved checkpoint and upsert a "vgg16" entry into
+        saved_models/models_comparison.json, which /models serves to the frontend.
+        Keys match the other entries: model_name, train_accuracy, val_accuracy,
+        val_loss, training_time_minutes (+ test_accuracy / test_loss).
+        """
+        best = self.load_model()
 
-    train_minutes = (time.time() - start) / 60
+        val_loss, val_acc = best.evaluate(val_ds, verbose=0)
+        entry = {
+            'model_name': 'vgg16',
+            'val_accuracy': float(val_acc),
+            'val_loss': float(val_loss),
+        }
 
-    # ---- Evaluate the BEST saved checkpoint ------------------------------
-    best = keras.models.load_model(MODEL_PATH)
-    val_loss, val_acc = best.evaluate(val_ds, verbose=0)
-    test_loss, test_acc = best.evaluate(test_ds, verbose=0)
+        # Same convention as the other models: best epoch of the best phase.
+        if history:
+            all_val = (history['phase1'].get('val_accuracy', []) +
+                       history['phase2'].get('val_accuracy', []))
+            all_train = (history['phase1'].get('accuracy', []) +
+                         history['phase2'].get('accuracy', []))
+            if all_val:
+                best_epoch = max(range(len(all_val)), key=lambda i: all_val[i])
+                entry['best_epoch'] = best_epoch + 1
+                if all_train:
+                    entry['train_accuracy'] = float(all_train[best_epoch])
 
-    all_val = h1.history.get("val_accuracy", []) + h2.history.get("val_accuracy", [])
-    all_train = h1.history.get("accuracy", []) + h2.history.get("accuracy", [])
-    best_epoch = max(range(len(all_val)), key=lambda i: all_val[i])
+        if test_ds is not None:
+            test_loss, test_acc = best.evaluate(test_ds, verbose=0)
+            entry['test_loss'] = float(test_loss)
+            entry['test_accuracy'] = float(test_acc)
 
-    entry = {
-        "model_name": MODEL_NAME,                # key the frontend looks for
-        "best_epoch": best_epoch + 1,
-        "train_accuracy": float(all_train[best_epoch]),
-        "val_accuracy": float(val_acc),
-        "val_loss": float(val_loss),
-        "test_accuracy": float(test_acc),
-        "test_loss": float(test_loss),
-        "training_time_minutes": float(train_minutes),
-    }
-    save_comparison_entry(entry)
+        if training_time_minutes is not None:
+            entry['training_time_minutes'] = float(training_time_minutes)
 
-    HISTORY_PATH.write_text(
-        json.dumps({"phase1": h1.history, "phase2": h2.history}, indent=2),
-        encoding="utf-8",
-    )
+        comparison = []
+        if COMPARISON_FILE.exists():
+            comparison = read_json_any_encoding(COMPARISON_FILE)
+        comparison = [c for c in comparison if c.get('model_name') != 'vgg16']
+        comparison.append(entry)
+        write_json_utf8(COMPARISON_FILE, comparison)
 
-    print("\n===== Done =====")
-    print(json.dumps(entry, indent=2))
-    print(f"Model   -> {MODEL_PATH}")
-    print(f"Metrics -> {COMPARISON_FILE}")
+        print(f"[+] VGG16 metrics saved to {COMPARISON_FILE}")
+        return entry
 
+    def get_target_layer(self):
+        """Get target layer for Grad-CAM"""
+        return "block5_conv3"
 
-if __name__ == "__main__":
-    main()
+    def load_model(self, model_path=None):
+        """Load saved model"""
+        if model_path is None:
+            model_path = SAVED_MODELS_DIR / "vgg16_best.keras"
 
-
-# --------------------------------------------------------------------------
-# Needed OUTSIDE this file so the backend/frontend show VGG16
-# --------------------------------------------------------------------------
-# 1) backend/config.py
-#        MODEL_NAMES = ["custom_cnn", "vgg16", "resnet101", "densenet121", "inception_v3"]
-#
-# 2) backend/scripts/preprocessing.py  -> get_preprocessing_function():
-#        if model_name in ['vgg16', 'vgg19']:
-#            return tf.keras.applications.vgg16.preprocess_input
-#        elif model_name in ['resnet101', ...   (existing branches unchanged)
-#
-# 3) backend/api.py  -> in /models replace
-#        with open(COMPARISON_FILE, 'r') as f: comparison_data = json.load(f)
-#    by a reader that accepts UTF-16 (read_json_any_encoding above), because
-#    models_comparison.json in the repo is UTF-16.
+        self.model = keras.models.load_model(model_path)
+        print(f"[+] Model loaded from {model_path}")
+        return self.model
