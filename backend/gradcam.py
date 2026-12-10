@@ -144,7 +144,8 @@ def generate_gradcam(model, image, layer_name, model_name=None, preprocessing_fn
     
     # Preprocess image with model-specific preprocessing
     # The get_img_array function now handles preprocessing internally
-    img_array = get_img_array(image, size=img_size, model_name=model_name)
+    from scripts.preprocessing import preprocess_single_image
+    img_array = preprocess_single_image(image, model_name, (img_size[1], img_size[0]))
     
     # Get predictions
     preds = model.predict(img_array, verbose=0)
