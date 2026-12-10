@@ -206,10 +206,11 @@ def get_preprocessing_function(model_name):
         Preprocessing function
     """
     import tensorflow as tf
-
+    
     if model_name in ['vgg16', 'vgg19']:
+        # VGG: RGB -> BGR + ImageNet mean subtraction (NOT /255)
         return tf.keras.applications.vgg16.preprocess_input
-    if model_name in ['resnet101', 'resnet50', 'resnet152']:
+    elif model_name in ['resnet101', 'resnet50', 'resnet152']:
         return tf.keras.applications.resnet.preprocess_input
     elif model_name in ['densenet121', 'densenet169', 'densenet201']:
         return tf.keras.applications.densenet.preprocess_input
@@ -249,12 +250,15 @@ def preprocess_single_image(image, model_name, target_size=(160, 160)):
     if img.mode != 'RGB':
         img = img.convert('RGB')
     
-    # Resize
-    img = img.resize(target_size)
-    
-    # Convert to numpy array
+    # Convert to numpy array at the ORIGINAL size
     img_array = np.array(img, dtype=np.float32)
-    
+
+    # Resize with tf.image.resize (bilinear) -- exactly what create_dataloaders()
+    # uses during training. PIL's resize (bicubic/antialias) gives different
+    # pixels (train/serve skew). target_size is (width, height); tf wants (h, w).
+    import tensorflow as tf
+    img_array = tf.image.resize(img_array, (target_size[1], target_size[0])).numpy()
+
     # Add batch dimension
     img_array = np.expand_dims(img_array, axis=0)
     
@@ -300,8 +304,9 @@ def create_dataloaders(model_name, batch_size=16):
         
         # Model-specific preprocessing
         if model_name in ['vgg16', 'vgg19']:
+            # VGG: RGB -> BGR + ImageNet mean subtraction (same as API at predict time)
             img = tf.keras.applications.vgg16.preprocess_input(img)
-        if model_name in ['resnet101', 'resnet50', 'resnet152']:
+        elif model_name in ['resnet101', 'resnet50', 'resnet152']:
             # ResNet models expect ImageNet preprocessing
             # Converts from RGB [0, 255] to caffe-style normalized
             img = tf.keras.applications.resnet.preprocess_input(img)
