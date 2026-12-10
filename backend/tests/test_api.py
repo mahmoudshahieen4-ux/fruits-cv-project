@@ -62,7 +62,7 @@ def test_models_endpoint():
     assert "models" in data
     assert "total_models" in data
     assert "available_count" in data
-    assert len(data["models"]) == 4  # custom_cnn, resnet101, densenet121, inception_v3
+    assert len(data["models"]) == 5  # custom_cnn, vgg16, resnet101, densenet121, inception_v3
     
     # Check model structure
     for model in data["models"]:
