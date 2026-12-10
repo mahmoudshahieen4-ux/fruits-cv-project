@@ -1,4 +1,4 @@
-﻿"""
+"""
 Evaluation script for all trained models
 Computes metrics on test set and generates visualizations
 """
@@ -25,13 +25,14 @@ from config import (
     NUM_CLASSES, SPLITS_FILE
 )
 from scripts.preprocessing import create_dataloaders, get_class_names
-from models import CustomCNN, ResNet101Model, DenseNet121Model, InceptionV3Model
+from models import CustomCNN, VGG16Model, ResNet101Model, DenseNet121Model, InceptionV3Model
 
 
 def get_model_class(model_name):
     """Get model class by name"""
     models_map = {
         'custom_cnn': CustomCNN,
+        'vgg16': VGG16Model,
         'resnet101': ResNet101Model,
         'densenet121': DenseNet121Model,
         'inception_v3': InceptionV3Model
@@ -311,7 +312,7 @@ def main():
         '--models',
         nargs='+',
         default=None,
-        choices=['custom_cnn', 'resnet101', 'densenet121', 'inception_v3', 'all'],
+        choices=['custom_cnn', 'vgg16', 'resnet101', 'densenet121', 'inception_v3', 'all'],
         help='Models to evaluate (space-separated)'
     )
     
