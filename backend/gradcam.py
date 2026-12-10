@@ -47,103 +47,45 @@ def get_img_array(img_path, size, model_name=None):
     
     return array
 
-
 def make_gradcam_heatmap(img_array, model, last_conv_layer_name, pred_index=None):
-    """
-    Generate Grad-CAM heatmap
-    
-    Args:
-        img_array: Preprocessed image array
-        model: Keras model
-        last_conv_layer_name: Name of the last convolutional layer
-        pred_index: Class index (if None, uses predicted class)
-    
-    Returns:
-        Heatmap array and predicted class index
-    """
-    # First, we create a model that maps the input image to the activations
-    # of the last conv layer as well as the output predictions
-    
-    # Handle nested models (e.g., Sequential with base model inside)
-    try:
-        # Try to get layer directly
-        last_conv_layer = model.get_layer(last_conv_layer_name)
-        last_conv_layer_model = keras.Model(model.inputs, last_conv_layer.output)
-    except:
-        # If not found, search in nested models
-        last_conv_layer = None
-        for layer in model.layers:
-            if hasattr(layer, 'get_layer'):
-                try:
-                    last_conv_layer = layer.get_layer(last_conv_layer_name)
-                    # Create model that outputs this layer
-                    last_conv_layer_model = keras.Model(
-                        model.inputs, 
-                        layer.get_layer(last_conv_layer_name).output
-                    )
-                    break
-                except:
-                    continue
-        
-        if last_conv_layer is None:
-            raise ValueError(f"Layer {last_conv_layer_name} not found in model")
-    
-    # Create full model
-    classifier_input = keras.Input(shape=last_conv_layer.output.shape[1:])
-    
-    # Get all layers after the conv layer
-    x = classifier_input
-    found_conv_layer = False
-    
-    for layer in model.layers:
-        if found_conv_layer:
-            x = layer(x)
-        if hasattr(layer, 'name') and last_conv_layer_name in layer.name:
-            found_conv_layer = True
-        elif hasattr(layer, 'get_layer'):
-            try:
-                layer.get_layer(last_conv_layer_name)
-                found_conv_layer = True
-            except:
-                pass
-    
-    # If we're dealing with a nested model, handle it differently
-    if not found_conv_layer:
-        # Simple case: just use the remaining layers
-        classifier_model = keras.Model(model.inputs, model.output)
-    else:
-        classifier_model = keras.Model(classifier_input, x)
-    
-    # Compute gradient
+    """Grad-CAM for flat models and for models that wrap a pretrained base."""
+    # Find the nested base model (e.g. 'vgg16') if the conv layer is inside it
+    base_idx = None
+    for i, layer in enumerate(model.layers):
+        if isinstance(layer, keras.Model):
+            if any(l.name == last_conv_layer_name for l in layer.layers):
+                base_idx = i
+                break
+
+    x = tf.convert_to_tensor(img_array, dtype=tf.float32)
+
     with tf.GradientTape() as tape:
-        # Get conv layer outputs
-        last_conv_layer_output = last_conv_layer_model(img_array)
-        tape.watch(last_conv_layer_output)
-        
-        # Get predictions
-        preds = model(img_array)
-        
+        if base_idx is None:
+            conv = model.get_layer(last_conv_layer_name)
+            grad_model = keras.Model(model.inputs, [conv.output, model.output])
+            conv_out, preds = grad_model(x, training=False)
+        else:
+            base = model.layers[base_idx]
+            conv = base.get_layer(last_conv_layer_name)
+            base_model = keras.Model(base.inputs, [conv.output, base.output])
+            conv_out, y = base_model(x, training=False)
+            # Run the classification head that comes after the base
+            for layer in model.layers[base_idx + 1:]:
+                y = layer(y, training=False)
+            preds = y
+
         if pred_index is None:
             pred_index = tf.argmax(preds[0])
-        
+        pred_index = int(pred_index)
         class_channel = preds[:, pred_index]
-    
-    # Gradient of the predicted class with regard to the output feature map
-    grads = tape.gradient(class_channel, last_conv_layer_output)
-    
-    # Mean intensity of the gradient over all feature map channels
-    pooled_grads = tf.reduce_mean(grads, axis=(0, 1, 2))
-    
-    # Multiply each channel by importance
-    last_conv_layer_output = last_conv_layer_output[0]
-    heatmap = last_conv_layer_output @ pooled_grads[..., tf.newaxis]
-    heatmap = tf.squeeze(heatmap)
-    
-    # Normalize heatmap
-    heatmap = tf.maximum(heatmap, 0) / tf.math.reduce_max(heatmap)
-    
-    return heatmap.numpy(), int(pred_index.numpy() if isinstance(pred_index, tf.Tensor) else pred_index)
 
+    grads = tape.gradient(class_channel, conv_out)
+    pooled = tf.reduce_mean(grads, axis=(0, 1, 2))
+    heatmap = tf.squeeze(conv_out[0] @ pooled[..., tf.newaxis])
+    heatmap = tf.maximum(heatmap, 0) / (tf.reduce_max(heatmap) + 1e-8)
+
+    return heatmap.numpy(), pred_index
+    
 
 def save_and_display_gradcam(img, heatmap, alpha=0.4):
     """
