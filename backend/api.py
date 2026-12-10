@@ -1,4 +1,4 @@
-﻿"""
+"""
 FastAPI backend for Fruits CV Project
 Provides endpoints for model prediction, EDA data, and model information
 """
@@ -11,7 +11,6 @@ from contextlib import asynccontextmanager
 import numpy as np
 from PIL import Image
 import io
-from json_utils import read_json_any_encoding
 
 # Add backend to path
 backend_dir = Path(__file__).parent
@@ -28,6 +27,7 @@ from slowapi.errors import RateLimitExceeded
 import tensorflow as tf
 from tensorflow import keras
 
+from json_utils import read_json_any_encoding
 from config import (
     SAVED_MODELS_DIR, IMG_SIZE, MODEL_NAMES,
     CLASSES_FILE, COMPARISON_FILE, EDA_SUMMARY_FILE,
@@ -295,7 +295,7 @@ async def get_eda_data():
                     "RandomZoom (20%)"
                 ]
             },
-            "train_val_split": "80% training, 20% validation"
+            "train_val_split": "70% training, 15% validation, 15% test"
         }
         
         return eda_data
@@ -336,8 +336,7 @@ async def get_models():
         # Load comparison results if available
         comparison_data = []
         if COMPARISON_FILE.exists():
-            with open(COMPARISON_FILE, 'r') as f:
-                comparison_data = json.load(f)
+            comparison_data = read_json_any_encoding(COMPARISON_FILE)
         
         # Get class names
         try:
@@ -487,7 +486,7 @@ def gradcam_visualization(
     sys.path.insert(0, str(backend_dir))
     from gradcam import generate_gradcam
     from models import CustomCNN, VGG16Model, ResNet101Model, DenseNet121Model, InceptionV3Model
-    
+
     # Validate model name
     if model_name not in MODEL_NAMES:
         raise HTTPException(
@@ -523,6 +522,7 @@ def gradcam_visualization(
         # Get target layer for Grad-CAM
         model_class_map = {
             'custom_cnn': CustomCNN,
+            'vgg16': VGG16Model,
             'resnet101': ResNet101Model,
             'densenet121': DenseNet121Model,
             'inception_v3': InceptionV3Model
@@ -580,7 +580,8 @@ async def compare_models():
         )
     
     try:
-        comparison_data = read_json_any_encoding(COMPARISON_FILE)
+        with open(comparison_path, 'r') as f:
+            comparison_data = json.load(f)
         return comparison_data
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error loading comparison data: {str(e)}")
