@@ -124,11 +124,11 @@ const LiveClassifier = () => {
         if (firstAvailable) {
           setSelectedModel(firstAvailable.name);
         }
-        setError(null);
+        setModelsError(null);
       })
       .catch((err) => {
         console.error("Error loading models:", err);
-        setError("Failed to connect to API. Make sure the backend is running.");
+        setModelsError("Failed to connect to API. Make sure the backend is running.");
       })
       .finally(() => setLoadingModels(false));
   }, []);
@@ -304,6 +304,12 @@ const LiveClassifier = () => {
             )}
           </div>
 
+          {error && (
+            <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3">
+              <p className="text-red-400 text-sm">{error}</p>
+            </div>
+          )}
+          
           {/* Model Selection */}
           <div className="bg-gray-800 rounded-xl p-6 border border-gray-700">
             <h3 className="text-lg font-semibold text-white mb-4">
@@ -314,9 +320,9 @@ const LiveClassifier = () => {
               <div className="flex items-center justify-center py-8">
                 <Loader className="w-6 h-6 animate-spin text-blue-500" />
               </div>
-            ) : error ? (
+            ) : modelsError ? (
               <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4">
-                <p className="text-red-400 text-sm">{error}</p>
+                <p className="text-red-400 text-sm">{modelsError}</p>
                 <button
                   onClick={() => window.location.reload()}
                   className="mt-3 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm"
