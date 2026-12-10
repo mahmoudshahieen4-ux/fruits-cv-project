@@ -38,7 +38,7 @@ VAL_SPLIT = 0.15    # 15% validation
 TEST_SPLIT = 0.15   # 15% test
 
 # Model names
-MODEL_NAMES = ["custom_cnn", "resnet101", "densenet121", "inception_v3"]
+MODEL_NAMES = ["custom_cnn", "vgg16", "resnet101", "densenet121", "inception_v3"]
 
 # Class names file
 CLASSES_FILE = SAVED_MODELS_DIR / "classes.json"
