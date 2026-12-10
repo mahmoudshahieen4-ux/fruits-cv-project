@@ -25,6 +25,8 @@ from config import (
     NUM_CLASSES, SPLITS_FILE
 )
 from scripts.preprocessing import create_dataloaders, get_class_names
+from config import COMPARISON_FILE
+from json_utils import read_json_any_encoding, write_json_utf8
 from models import CustomCNN, VGG16Model, ResNet101Model, DenseNet121Model, InceptionV3Model
 
 
@@ -304,6 +306,18 @@ def create_comparison(all_metrics):
     print(f"\n[+] Comparison saved to {comparison_path}")
     return comparison
 
+def update_frontend_metrics(all_metrics):
+    """Add test accuracy to models_comparison.json (served by /models)."""
+    entries = []
+    if COMPARISON_FILE.exists():
+        entries = read_json_any_encoding(COMPARISON_FILE)
+    by_name = {e['model_name']: e for e in entries}
+    for m in all_metrics:
+        entry = by_name.setdefault(m['model_name'], {'model_name': m['model_name']})
+        entry['test_accuracy'] = m['test_accuracy']
+    write_json_utf8(COMPARISON_FILE, list(by_name.values()))
+    print(f"[+] Test accuracy written to {COMPARISON_FILE}")
+    
 
 def main():
     """Main evaluation function"""
@@ -315,7 +329,10 @@ def main():
         choices=['custom_cnn', 'vgg16', 'resnet101', 'densenet121', 'inception_v3', 'all'],
         help='Models to evaluate (space-separated)'
     )
-    
+
+    comparison = create_comparison(all_metrics)
+    update_frontend_metrics(all_metrics)
+
     args = parser.parse_args()
     
     # Determine which models to evaluate
