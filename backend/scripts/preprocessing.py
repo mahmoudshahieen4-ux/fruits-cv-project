@@ -299,6 +299,8 @@ def create_dataloaders(model_name, batch_size=16):
         img = tf.image.resize(img, IMG_SIZE)
         
         # Model-specific preprocessing
+        if model_name in ['vgg16', 'vgg19']:
+            img = tf.keras.applications.vgg16.preprocess_input(img)
         if model_name in ['resnet101', 'resnet50', 'resnet152']:
             # ResNet models expect ImageNet preprocessing
             # Converts from RGB [0, 255] to caffe-style normalized
