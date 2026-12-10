@@ -322,7 +322,7 @@ async def get_models():
             
             # Add architecture info
             architecture_info = {
-                "vgg16": {"layers": 16, "params": "~138M", "year": 2014},
+                "vgg16": {"layers": 16, "params": "~14.8M", "year": 2014},
                 "resnet101": {"layers": 101, "params": "~45M", "year": 2015},
                 "densenet121": {"layers": 121, "params": "~8M", "year": 2016},
                 "inception_v3": {"layers": 48, "params": "~24M", "year": 2015}
