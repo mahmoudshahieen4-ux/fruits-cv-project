@@ -206,7 +206,9 @@ def get_preprocessing_function(model_name):
         Preprocessing function
     """
     import tensorflow as tf
-    
+
+    if model_name in ['vgg16', 'vgg19']:
+        return tf.keras.applications.vgg16.preprocess_input
     if model_name in ['resnet101', 'resnet50', 'resnet152']:
         return tf.keras.applications.resnet.preprocess_input
     elif model_name in ['densenet121', 'densenet169', 'densenet201']:
