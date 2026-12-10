@@ -13,7 +13,7 @@ sys.path.append(str(Path(__file__).parent.parent))
 
 from config import MODEL_NAMES, BATCH_SIZE, SPLITS_FILE
 from scripts.preprocessing import create_dataloaders
-from models import CustomCNN, ResNet101Model, DenseNet121Model, InceptionV3Model
+from models import CustomCNN, ResNet101Model, DenseNet121Model, InceptionV3Model, VGG16Model
 from models.improved_custom_cnn import ImprovedCustomCNN
 
 
@@ -21,6 +21,7 @@ def get_model_class(model_name):
     """Get model class by name"""
     models_map = {
         'custom_cnn': CustomCNN,
+        'vgg16': VGG16Model,
         'improved_custom_cnn': ImprovedCustomCNN,
         'resnet101': ResNet101Model,
         'densenet121': DenseNet121Model,
@@ -105,6 +106,9 @@ def train_single_model(model_name, batch_size=None):
             )
         
         training_time = time.time() - start_time
+
+        if model_name == 'vgg16':
+            model.save_comparison_entry(val_ds=val_ds, test_ds=dataloaders.get('test'), training_time_minutes=training_time/60, history=history)
         
         print(f"\n[+] Training completed successfully!")
         print(f"    Total time: {training_time/60:.2f} minutes")
@@ -129,7 +133,7 @@ def main():
         '--models',
         nargs='+',
         default=None,
-        choices=['custom_cnn', 'resnet101', 'densenet121', 'inception_v3', 'all'],
+        choices=['custom_cnn', 'vgg16', 'resnet101', 'densenet121', 'inception_v3', 'all'],
         help='Models to train (space-separated)'
     )
     parser.add_argument(
