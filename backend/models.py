@@ -171,18 +171,17 @@ def build_torch_model(
     if model_name == "vgg16":
         weights = models.VGG16_Weights.DEFAULT if pretrained else None
         model = models.vgg16(weights=weights)
-        for parameter in model.parameters():
+        # Keep the full torchvision VGG16 (features -> avgpool -> classifier)
+        # and replace only the last Linear layer. The convolutional part is
+        # frozen for the head phase; the whole classifier stays trainable.
+        for parameter in model.features.parameters():
             parameter.requires_grad = False
-        # A compact global-pooling head keeps CPU training practical while
-        # retaining the pretrained VGG16 convolutional backbone.
-        model.avgpool = nn.AdaptiveAvgPool2d((1, 1))
-        model.classifier = nn.Sequential(
-            nn.Flatten(), nn.Linear(512, 256), nn.ReLU(inplace=True),
-            nn.Dropout(0.4), nn.Linear(256, num_classes),
-        )
+        model.classifier[6] = nn.Linear(model.classifier[6].in_features, num_classes)
         for parameter in model.classifier.parameters():
             parameter.requires_grad = True
-        model.target_layer = model.features[-2]
+        # block5_conv3 (a Conv2d, so a full backward hook works; the ReLU
+        # modules in torchvision's VGG are inplace and break Grad-CAM hooks).
+        model.target_layer = model.features[28]
         return model
     if model_name == "resnet101":
         weights = models.ResNet101_Weights.DEFAULT if pretrained else None
@@ -213,8 +212,9 @@ def build_torch_model(
 def set_fine_tune_layers(model_name: str, model: nn.Module) -> None:
     """Unfreeze only the final feature stage for a transfer-learning phase."""
     if model_name == "vgg16":
+        # block5 = features[24], [26], [28] (the three convolutions)
         for name, parameter in model.features.named_parameters():
-            parameter.requires_grad = name.startswith("24") or name.startswith("25") or name.startswith("26")
+            parameter.requires_grad = name.split(".")[0] in {"24", "26", "28"}
     elif model_name == "resnet101":
         for parameter in model.layer4.parameters():
             parameter.requires_grad = True
