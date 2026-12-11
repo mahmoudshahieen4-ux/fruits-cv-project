@@ -35,6 +35,7 @@ const LiveClassifier = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [loadingModels, setLoadingModels] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [modelsError, setModelsError] = useState<string | null>(null);
   const [validationWarning, setValidationWarning] =
     useState<ValidationError | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -118,16 +119,21 @@ const LiveClassifier = () => {
     getModels()
       .then((data) => {
         setModels(data || []);
-        // Set first available model as default
+        // Prefer VGG16 for its strongest recorded test result; fall back to
+        // the first available checkpoint if VGG16 has not been trained.
+        const preferred = data?.find(
+          (m: Model) => m.name === "vgg16" && m.available,
+        );
         const firstAvailable = data?.find((m: Model) => m.available);
-        if (firstAvailable) {
-          setSelectedModel(firstAvailable.name);
+        const defaultModel = preferred || firstAvailable;
+        if (defaultModel) {
+          setSelectedModel(defaultModel.name);
         }
-        setError(null);
+        setModelsError(null);
       })
       .catch((err) => {
         console.error("Error loading models:", err);
-        setError("Failed to connect to API. Make sure the backend is running.");
+        setModelsError("Failed to connect to API. Make sure the backend is running.");
       })
       .finally(() => setLoadingModels(false));
   }, []);
@@ -305,6 +311,12 @@ const LiveClassifier = () => {
             )}
           </div>
 
+          {error && (
+            <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3">
+              <p className="text-red-400 text-sm">{error}</p>
+            </div>
+          )}
+
           {/* Model Selection */}
           <div className="bg-gray-800 rounded-xl p-6 border border-gray-700">
             <h3 className="text-lg font-semibold text-white mb-4">
@@ -315,9 +327,9 @@ const LiveClassifier = () => {
               <div className="flex items-center justify-center py-8">
                 <Loader className="w-6 h-6 animate-spin text-blue-500" />
               </div>
-            ) : error ? (
+            ) : modelsError ? (
               <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4">
-                <p className="text-red-400 text-sm">{error}</p>
+                <p className="text-red-400 text-sm">{modelsError}</p>
                 <button
                   onClick={() => window.location.reload()}
                   className="mt-3 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm"

@@ -144,10 +144,7 @@ export async function getEda(): Promise<EdaData> {
   return res.json();
 }
 
-export async function predict(
-  file: File,
-  modelName: string
-): Promise<PredictionResult> {
+export async function predict(file: File, modelName: string): Promise<PredictionResult> {
   const formData = new FormData();
   formData.append("file", file);
   formData.append("model_name", modelName);
