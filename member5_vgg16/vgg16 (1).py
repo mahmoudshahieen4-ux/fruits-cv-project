@@ -5,6 +5,9 @@ Two phase training: feature extraction then fine tuning (block5)
 Follows the same interface as the other model classes so it plugs
 into train_models.py, evaluate_models.py and api.py.
 
+The model is the full torchvision VGG16 (features, avgpool, classifier) and only
+the last Linear layer is replaced to match NUM_CLASSES.
+
 Preprocessing: RGB images scaled to 0 to 1 and normalized with the ImageNet
 mean and std. It is applied OUTSIDE the model (data pipeline in training,
 preprocess_single_image() in the API). The model outputs logits, so the API
@@ -39,21 +42,22 @@ class VGG16Model:
         self.history_phase2 = None
 
     def build_model(self, trainable_base=False, pretrained=True):
-        """Build VGG16 model with custom head (GAP, Dense 256, Dropout, output)"""
+        """
+        Build VGG16 the torchvision way: keep the whole network
+        (features -> avgpool -> classifier) and replace only the last Linear layer.
+        trainable_base controls the convolutional part (model.features) only,
+        the classifier is always trainable.
+        """
         weights = VGG16_Weights.IMAGENET1K_V1 if pretrained else None
-        base = vgg16(weights=weights).features
-        for parameter in base.parameters():
+        model = vgg16(weights=weights)
+
+        for parameter in model.features.parameters():
             parameter.requires_grad = trainable_base
 
-        self.model = nn.Sequential(
-            base,
-            nn.AdaptiveAvgPool2d(1),
-            nn.Flatten(),
-            nn.Linear(512, 256),
-            nn.ReLU(),
-            nn.Dropout(0.5),
-            nn.Linear(256, self.num_classes),
-        ).to(self.device)
+        input_features = model.classifier[6].in_features  # 4096
+        model.classifier[6] = nn.Linear(input_features, self.num_classes)
+
+        self.model = model.to(self.device)
         return self.model
 
     def _run_epoch(self, loader, optimizer=None):
@@ -132,15 +136,15 @@ class VGG16Model:
         return history_path
 
     def _fine_tune_phase(self, train_ds, val_ds, epochs):
-        """Unfreeze block5 and train with a low learning rate"""
-        for parameter in self.model[0][24:].parameters():
+        """Unfreeze block5 (features[24:]) and train with a low learning rate"""
+        for parameter in self.model.features[24:].parameters():
             parameter.requires_grad = True
         return self._fit(train_ds, val_ds, 1e-5, epochs, stop_patience=2, lr_patience=1)
 
     def train_model(self, train_ds, val_ds, epochs_phase1=8, epochs_phase2=5):
         """
         Two phase training:
-        Phase 1: Feature extraction (base frozen)
+        Phase 1: Feature extraction (features frozen, classifier trained)
         Phase 2: Fine tuning (block5 unfrozen, low LR)
         """
         print("\n" + "=" * 70)
@@ -258,7 +262,7 @@ class VGG16Model:
 
     def get_target_layer(self):
         """Get target layer for GradCAM (a module, so hooks can be registered on it)"""
-        return self.model[0][28]  # block5_conv3
+        return self.model.features[28]  # block5_conv3
 
     def load_model(self, model_path=None):
         """Load the best saved weights"""
