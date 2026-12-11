@@ -178,7 +178,7 @@ def build_torch_model(
             parameter.requires_grad = False
         model.classifier[6] = nn.Linear(model.classifier[6].in_features, num_classes)
         for parameter in model.classifier.parameters():
-            parameter.requires_grad = True
+            parameter.requires_grad = False
         # block5_conv3 (a Conv2d, so a full backward hook works; the ReLU
         # modules in torchvision's VGG are inplace and break Grad-CAM hooks).
         model.target_layer = model.features[28]
