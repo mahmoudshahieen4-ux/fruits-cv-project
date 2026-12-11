@@ -205,7 +205,7 @@ def build_torch_model(
         model.target_layer = model.features.norm5
         return model
     if model_name == "inception_v3":
-        from member5_inceptionv3.inception_v3 import build_model
+        from member6_inceptionv3.inception_v3 import build_model
         return build_model(num_classes, pretrained=pretrained)
     raise ValueError(f"Unknown PyTorch model: {model_name}")
 

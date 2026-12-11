@@ -37,7 +37,7 @@ project_root = backend_dir.parent
 sys.path.insert(0, str(project_root))
 from backend.models import load_torch_checkpoint
 from backend.gradcam import generate_gradcam
-from member5_inceptionv3.inception_v3 import get_transforms
+from member6_inceptionv3.inception_v3 import get_transforms
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 

@@ -1,6 +1,6 @@
 """FruitVision AI - Member 5: InceptionV3 (transfer learning + fine-tuning).
 
-Location in the repo: ``member5_inceptionv3/inception_v3.py``
+Location in the repo: ``member6_inceptionv3/inception_v3.py``
 
 Framework decision (PyTorch)
 ----------------------------

@@ -20,7 +20,7 @@ from backend.models import (  # noqa: E402
     build_torch_model, checkpoint_payload, set_fine_tune_layers,
 )
 from backend.config import MODEL_NAMES  # noqa: E402
-from member5_inceptionv3.inception_v3 import build_dataloaders  # noqa: E402
+from member6_inceptionv3.inception_v3 import build_dataloaders  # noqa: E402
 
 DEFAULT_MODELS = MODEL_NAMES
 

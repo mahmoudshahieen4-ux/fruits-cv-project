@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from member5_inceptionv3.inception_v3 import build_dataloaders
+from member6_inceptionv3.inception_v3 import build_dataloaders
 
 
 def load_and_clean_data(data_dir=ROOT / "data"):

@@ -19,7 +19,7 @@ PROJECT_ROOT = BACKEND_DIR.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 from backend.models import load_torch_checkpoint  # noqa: E402
 from backend.config import MODEL_NAMES  # noqa: E402
-from member5_inceptionv3.inception_v3 import build_dataloaders  # noqa: E402
+from member6_inceptionv3.inception_v3 import build_dataloaders  # noqa: E402
 
 
 def main():

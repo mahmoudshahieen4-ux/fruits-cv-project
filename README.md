@@ -92,7 +92,7 @@ The recorded checkpoint comparison is VGG16 89.47% accuracy / 89.29% macro-F1, I
 ├── member2_custom_cnn/         # Custom CNN implementation
 ├── member3_resnet101/          # ResNet101 project implementation
 ├── member4_densenet121/        # DenseNet121 project implementation
-├── member5_inceptionv3/        # InceptionV3 model and shared data loader
+├── member6_inceptionv3/        # InceptionV3 model and shared data loader
 ├── notebooks/                  # Ordered Jupyter project notebooks
 ├── outputs/
 │   ├── eda/                     # EDA summaries and plots
