@@ -12,14 +12,13 @@ import { getModels, predict, type Model, type PredictionResult } from "../api";
 // Validation constants
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_DIMENSIONS = 5000; // 5000x5000px
-const ALLOWED_TYPES = [
+const ALLOWED_TYPES = new Set([
   "image/jpeg",
   "image/png",
-  "image/jpg",
   "image/webp",
   "image/gif",
   "image/bmp",
-];
+]);
 
 interface ValidationError {
   type: "error" | "warning";
@@ -43,7 +42,7 @@ const LiveClassifier = () => {
   // Validate image file
   const validateImage = (file: File): ValidationError | null => {
     // Check type
-    if (!ALLOWED_TYPES.includes(file.type)) {
+    if (!ALLOWED_TYPES.has(file.type)) {
       return {
         type: "error",
         message: `Invalid file type. Allowed: JPG, PNG, WebP, GIF, BMP`,
@@ -231,8 +230,8 @@ const LiveClassifier = () => {
           Live Fruit Classifier
         </h2>
         <p className="text-gray-400">
-          Upload an image of a fruit to classify it using Transfer Learning
-          models
+          Upload an image and compare a CNN trained from scratch with
+          ImageNet-pretrained CNN architectures.
         </p>
       </div>
 
@@ -277,7 +276,9 @@ const LiveClassifier = () => {
                   <p className="text-gray-300">
                     Drag & drop an image here or click to browse
                   </p>
-                  <p className="text-sm text-gray-500">Supports JPG, PNG</p>
+                  <p className="text-sm text-gray-500">
+                    Supports JPG, PNG, WebP, GIF, and BMP
+                  </p>
                 </div>
               )}
             </div>
@@ -285,7 +286,7 @@ const LiveClassifier = () => {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept=".jpg,.jpeg,.png,.webp,.gif,.bmp"
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) handleFileSelect(file);

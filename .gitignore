@@ -44,6 +44,7 @@ env/
 # Jupyter Notebook
 .ipynb_checkpoints/
 *.ipynb
+!notebooks/*.ipynb
 
 # pytest
 .pytest_cache/
@@ -68,15 +69,15 @@ data/test/
 *.webp
 
 # Trained models (large files)
-backend/saved_models/*.keras
-backend/saved_models/*.h5
-backend/saved_models/*.weights.h5
+outputs/models/*.pt
+outputs/models/*.pkl
 
 # Training outputs
-backend/eval_output/*.json
-backend/eval_output/*.png
-backend/eda_output/*.json
-backend/eda_output/*.png
+outputs/metrics/*.json
+outputs/metrics/*.csv
+outputs/metrics/*.png
+outputs/eda/*.json
+outputs/eda/*.png
 
 # Logs
 *.log
@@ -145,9 +146,9 @@ nbproject/
 # ============ Keep Examples ============
 # Allow example/template files
 !.env.example
-!backend/saved_models/.gitkeep
-!backend/eval_output/.gitkeep
-!backend/eda_output/.gitkeep
+!outputs/models/.gitkeep
+!outputs/metrics/.gitkeep
+!outputs/eda/.gitkeep
 
 # ============ Documentation ============
 # Keep only main guide
@@ -158,4 +159,3 @@ nbproject/
 *.md
 !PROJECT_COMPLETE_GUIDE.md
 !README.md
-!frontend/README.md

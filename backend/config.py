@@ -1,63 +1,47 @@
-"""
-Configuration file for the Fruits CV Project
-Contains all shared constants and paths
-"""
+"""Shared paths and model names for the API and notebooks."""
+from __future__ import annotations
+
+import os
 from pathlib import Path
 
-# Project root directory
-PROJECT_ROOT = Path(__file__).parent.parent.resolve()
-
-# Data directory
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = PROJECT_ROOT / "data"
-
-# Verify data directories exist
 TRAIN_DIR = DATA_DIR / "train"
 VAL_DIR = DATA_DIR / "val"
 TEST_DIR = DATA_DIR / "test"
 
-# Backend directories
-BACKEND_DIR = PROJECT_ROOT / "backend"
-SAVED_MODELS_DIR = BACKEND_DIR / "saved_models"
-EDA_OUTPUT_DIR = BACKEND_DIR / "eda_output"
-EVAL_OUTPUT_DIR = BACKEND_DIR / "eval_output"
+OUTPUTS_DIR = PROJECT_ROOT / "outputs"
+SAVED_MODELS_DIR = OUTPUTS_DIR / "models"
+EDA_OUTPUT_DIR = OUTPUTS_DIR / "eda"
+EVAL_OUTPUT_DIR = OUTPUTS_DIR / "metrics"
+for directory in (SAVED_MODELS_DIR, EDA_OUTPUT_DIR, EVAL_OUTPUT_DIR):
+    directory.mkdir(parents=True, exist_ok=True)
 
-# Create necessary directories
-SAVED_MODELS_DIR.mkdir(parents=True, exist_ok=True)
-EDA_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-EVAL_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-# Image settings
 IMG_SIZE = (160, 160)
-
-# Training settings
-BATCH_SIZE = 16
-EPOCHS = 8
 SEED = 42
-TRAIN_SPLIT = 0.70  # 70% train
-VAL_SPLIT = 0.15    # 15% validation
-TEST_SPLIT = 0.15   # 15% test
+MODEL_NAMES = [
+    "custom_cnn", "vgg16", "resnet101", "densenet121", "inception_v3",
+]
 
-# Model names
-MODEL_NAMES = ["custom_cnn", "resnet101", "densenet121", "inception_v3"]
-
-# Class names file
 CLASSES_FILE = SAVED_MODELS_DIR / "classes.json"
-COMPARISON_FILE = SAVED_MODELS_DIR / "models_comparison.json"
-
-# EDA output files
+CLASS_NAMES_FILE = SAVED_MODELS_DIR / "class_names.json"
+COMPARISON_FILE = EVAL_OUTPUT_DIR / "comparison.json"
 EDA_SUMMARY_FILE = EDA_OUTPUT_DIR / "eda_summary.json"
 CLASS_DISTRIBUTION_PLOT = EDA_OUTPUT_DIR / "class_distribution.png"
 SAMPLE_GRID_PLOT = EDA_OUTPUT_DIR / "sample_grid.png"
+SPLITS_FILE = DATA_DIR / "splits.json"
+COMPARISON_EVAL_FILE = COMPARISON_FILE
 
-# Evaluation output files
-SPLITS_FILE = EVAL_OUTPUT_DIR / "splits.json"
-COMPARISON_EVAL_FILE = EVAL_OUTPUT_DIR / "comparison.json"
 
-# Number of classes - Using first 9 classes
-NUM_CLASSES = 9
+def _load_class_names() -> list[str]:
+    names_file = DATA_DIR / "classname.txt"
+    if names_file.is_file():
+        names = [line.strip() for line in names_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+        if names:
+            return sorted(names)
+    return sorted(path.name for path in TRAIN_DIR.iterdir() if path.is_dir())
 
-# Target fruit classes (first 9 alphabetically from train)
-TARGET_CLASSES = [
-    "abiu", "acai", "acerola", "ackee", "ambarella",
-    "apple", "apricot", "avocado", "banana"
-]
+
+ALL_CLASSES = _load_class_names()
+NUM_CLASSES = min(int(os.getenv("FRUITS_NUM_CLASSES", str(len(ALL_CLASSES)))), len(ALL_CLASSES))
+TARGET_CLASSES = ALL_CLASSES[:NUM_CLASSES]

@@ -13,7 +13,8 @@ export interface Model {
   architecture?: {
     layers: number;
     params: string;
-    year: number;
+    family: string;
+    description: string;
   };
 }
 
@@ -33,6 +34,10 @@ export interface EdaData {
     class_counts: Record<string, number>;
     total_images: number;
   };
+  test?: {
+    class_counts: Record<string, number>;
+    total_images: number;
+  };
   common_dimensions?: Array<{ size: string; count: number }>;
   common_modes?: Array<{ mode: string; count: number }>;
   visualizations?: {
@@ -41,6 +46,7 @@ export interface EdaData {
   };
   preprocessing?: {
     target_size: [number, number];
+    target_size_by_model?: Record<string, number[]>;
     color_mode: string;
     normalization: string;
     augmentation: {

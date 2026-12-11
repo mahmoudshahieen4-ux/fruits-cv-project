@@ -34,7 +34,7 @@ const EDASection = () => {
         <AlertCircle className="w-16 h-16 text-red-400 mx-auto mb-4" />
         <h3 className="text-xl font-semibold text-red-400 mb-2">EDA Data Not Available</h3>
         <p className="text-gray-300 mb-4">
-          Please run the EDA script first: <code className="bg-gray-800 px-2 py-1 rounded">python backend/scripts/eda.py</code>
+          Generate the EDA outputs from <code className="bg-gray-800 px-2 py-1 rounded">notebooks/01_dataset_and_eda.ipynb</code>
         </p>
         <p className="text-sm text-gray-400">{error}</p>
         <button
@@ -61,7 +61,7 @@ const EDASection = () => {
       </div>
 
       {/* Overview Stats */}
-      <div className="grid md:grid-cols-4 gap-4">
+      <div className="grid md:grid-cols-3 lg:grid-cols-5 gap-4">
         <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-6 text-white">
           <div className="text-3xl font-bold">{edaData.num_classes}</div>
           <div className="text-blue-100 text-sm mt-1">Fruit Classes</div>
@@ -80,6 +80,11 @@ const EDASection = () => {
         <div className="bg-gradient-to-br from-orange-600 to-orange-700 rounded-xl p-6 text-white">
           <div className="text-3xl font-bold">{edaData.validation?.total_images?.toLocaleString()}</div>
           <div className="text-orange-100 text-sm mt-1">Validation Images</div>
+        </div>
+
+        <div className="bg-gradient-to-br from-pink-600 to-pink-700 rounded-xl p-6 text-white">
+          <div className="text-3xl font-bold">{edaData.test?.total_images?.toLocaleString()}</div>
+          <div className="text-pink-100 text-sm mt-1">Test Images</div>
         </div>
       </div>
 
@@ -193,6 +198,10 @@ const EDASection = () => {
                 <div className="flex justify-between p-2 bg-gray-700/50 rounded">
                   <span className="text-gray-400">Train/Val Split:</span>
                   <span className="text-white">{edaData.preprocessing.train_val_split}</span>
+                </div>
+                <div className="flex justify-between p-2 bg-gray-700/50 rounded">
+                  <span className="text-gray-400">InceptionV3 Input:</span>
+                  <span className="text-white font-mono">299×299</span>
                 </div>
               </div>
             </div>

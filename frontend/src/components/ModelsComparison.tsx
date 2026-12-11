@@ -1,24 +1,21 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
-  TrendingUp,
-  Loader,
   AlertCircle,
   CheckCircle,
-  XCircle,
   Clock,
   Layers,
+  Loader,
+  TrendingUp,
+  XCircle,
 } from "lucide-react";
 import { API_URL, type Model } from "../api";
 
 interface ComparisonData {
   model_name: string;
-  best_epoch?: number;
-  train_accuracy?: number;
-  val_accuracy?: number;
-  val_loss?: number;
-  training_time_minutes?: number;
   test_accuracy?: number;
-  test_loss?: number;
+  macro_f1?: number;
+  test_samples?: number;
+  inference_time_per_image?: number;
 }
 
 interface ModelsData {
@@ -35,40 +32,39 @@ const ModelsComparison = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Fetch full models data with comparison
     fetch(`${API_URL}/models`)
-      .then(res => res.json())
-      .then((data) => {
-        setModelsData(data);
-        setLoading(false);
-        setError(null);
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new Error(`Failed to load models: ${response.status}`);
+        }
+        return response.json() as Promise<ModelsData>;
       })
-      .catch((err) => {
-        console.error("Error loading models:", err);
-        setError(err.message);
-        setLoading(false);
-      });
+      .then(setModelsData)
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : "Failed to load model data");
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader className="w-12 h-12 animate-spin text-blue-500" />
+      <div className="flex min-h-[400px] items-center justify-center">
+        <Loader className="h-12 w-12 animate-spin text-blue-500" />
       </div>
     );
   }
 
   if (!modelsData) {
     return (
-      <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-8 text-center">
-        <AlertCircle className="w-16 h-16 text-red-400 mx-auto mb-4" />
+      <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-8 text-center">
+        <AlertCircle className="mx-auto mb-4 h-16 w-16 text-red-400" />
         <h3 className="text-xl font-semibold text-red-400">
-          Failed to load models data
+          Could not load model information
         </h3>
-        <p className="text-sm text-gray-400 mt-2">{error}</p>
+        <p className="mt-2 text-sm text-gray-400">{error}</p>
         <button
           onClick={() => window.location.reload()}
-          className="mt-4 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg"
+          className="mt-4 rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700"
         >
           Retry
         </button>
@@ -76,270 +72,209 @@ const ModelsComparison = () => {
     );
   }
 
-  const hasComparison =
-    modelsData.comparison && modelsData.comparison.length > 0;
+  const evaluatedModels = [...modelsData.comparison].sort(
+    (left, right) => (right.macro_f1 ?? 0) - (left.macro_f1 ?? 0),
+  );
+  const bestAccuracy = modelsData.comparison.reduce<number | null>(
+    (best, model) =>
+      model.test_accuracy !== undefined
+        ? Math.max(best ?? 0, model.test_accuracy)
+        : best,
+    null,
+  );
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="bg-gray-800 rounded-xl p-6 border border-gray-700">
-        <h2 className="text-2xl font-bold text-white mb-2 flex items-center gap-3">
-          <TrendingUp className="w-8 h-8 text-green-500" />
-          Models Comparison
+    <div className="mx-auto max-w-7xl space-y-6">
+      <div className="rounded-xl border border-gray-700 bg-gray-800 p-6">
+        <h2 className="mb-2 flex items-center gap-3 text-2xl font-bold text-white">
+          <TrendingUp className="h-8 w-8 text-green-500" />
+          Model comparison
         </h2>
         <p className="text-gray-400">
-          Transfer Learning architectures performance comparison
+          The active set keeps one from-scratch baseline and four transfer-learning
+          architectures. Scores below come from the held-out test split.
         </p>
       </div>
 
-      {/* Overview Stats */}
-      <div className="grid md:grid-cols-4 gap-4">
-        <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-6 text-white">
-          <div className="text-3xl font-bold">{modelsData.total_models}</div>
-          <div className="text-blue-100 text-sm mt-1">Total Models</div>
-        </div>
-
-        <div className="bg-gradient-to-br from-green-600 to-green-700 rounded-xl p-6 text-white">
-          <div className="text-3xl font-bold">{modelsData.available_count}</div>
-          <div className="text-green-100 text-sm mt-1">Trained Models</div>
-        </div>
-
-        <div className="bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-6 text-white">
-          <div className="text-3xl font-bold">{modelsData.num_classes}</div>
-          <div className="text-purple-100 text-sm mt-1">Classes</div>
-        </div>
-
-        <div className="bg-gradient-to-br from-orange-600 to-orange-700 rounded-xl p-6 text-white">
-          <div className="text-3xl font-bold">
-            {hasComparison
-              ? Math.max(
-                  ...modelsData.comparison.map((m) => m.val_accuracy || 0),
-                ).toFixed(2)
-              : "N/A"}
-          </div>
-          <div className="text-orange-100 text-sm mt-1">Best Accuracy</div>
-        </div>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Stat label="Active models" value={modelsData.total_models} />
+        <Stat label="Available checkpoints" value={modelsData.available_count} />
+        <Stat label="Fruit classes" value={modelsData.num_classes} />
+        <Stat
+          label="Best test accuracy"
+          value={bestAccuracy === null ? "Not evaluated" : `${(bestAccuracy * 100).toFixed(2)}%`}
+        />
       </div>
 
-      {/* Model Cards */}
-      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {modelsData.models.map((model) => {
-          const comparisonData = modelsData.comparison?.find(
-            (c) => c.model_name === model.name,
+          const metrics = modelsData.comparison.find(
+            (row) => row.model_name === model.name,
           );
+          const architecture = model.architecture;
 
           return (
-            <div
+            <article
               key={model.name}
-              className="bg-gray-800 rounded-xl p-6 border border-gray-700 hover:border-blue-500/50 transition-all"
+              className="rounded-xl border border-gray-700 bg-gray-800 p-6 transition-colors hover:border-blue-500/50"
             >
-              <div className="flex items-center justify-between mb-4">
+              <div className="mb-3 flex items-center justify-between gap-3">
                 <h3 className="text-lg font-semibold text-white">
                   {model.display_name}
                 </h3>
                 {model.available ? (
-                  <CheckCircle className="w-6 h-6 text-green-500" />
+                  <CheckCircle
+                    className="h-5 w-5 shrink-0 text-green-500"
+                    aria-label="Checkpoint available"
+                  />
                 ) : (
-                  <XCircle className="w-6 h-6 text-red-500" />
+                  <XCircle
+                    className="h-5 w-5 shrink-0 text-gray-500"
+                    aria-label="Checkpoint not available"
+                  />
                 )}
               </div>
-
-              {model.architecture && (
-                <div className="space-y-2 mb-4">
-                  <div className="flex items-center gap-2 text-sm">
-                    <Layers className="w-4 h-4 text-gray-400" />
-                    <span className="text-gray-400">Layers:</span>
-                    <span className="text-white font-semibold">
-                      {model.architecture.layers}
+              {architecture && (
+                <>
+                  <p className="mb-3 text-sm text-blue-300">
+                    {architecture.family}
+                  </p>
+                  <p className="mb-4 min-h-10 text-sm text-gray-400">
+                    {architecture.description}
+                  </p>
+                  <div className="mb-4 flex items-center justify-between border-b border-gray-700 pb-3 text-sm">
+                    <span className="flex items-center gap-2 text-gray-400">
+                      <Layers className="h-4 w-4" />
+                      Depth / parameters
+                    </span>
+                    <span className="text-gray-200">
+                      {architecture.layers} / {architecture.params}
                     </span>
                   </div>
-
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-400">Parameters:</span>
-                    <span className="text-blue-400">
-                      {model.architecture.params}
-                    </span>
-                  </div>
-
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-400">Year:</span>
-                    <span className="text-gray-300">
-                      {model.architecture.year}
-                    </span>
-                  </div>
-                </div>
+                </>
               )}
-
-              {comparisonData ? (
-                <div className="pt-4 border-t border-gray-700 space-y-2">
-                  {comparisonData.val_accuracy !== undefined && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-400">Validation Acc:</span>
-                      <span className="text-green-400 font-semibold">
-                        {(comparisonData.val_accuracy * 100).toFixed(2)}%
-                      </span>
-                    </div>
-                  )}
-
-                  {comparisonData.test_accuracy !== undefined && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-400">Test Acc:</span>
-                      <span className="text-blue-400 font-semibold">
-                        {(comparisonData.test_accuracy * 100).toFixed(2)}%
-                      </span>
-                    </div>
-                  )}
-
-                  {comparisonData.training_time_minutes !== undefined && (
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-400 flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        Training:
-                      </span>
-                      <span className="text-gray-300">
-                        {comparisonData.training_time_minutes.toFixed(1)} min
-                      </span>
-                    </div>
+              {metrics ? (
+                <div className="space-y-2 text-sm">
+                  <Metric label="Test accuracy" value={formatPercent(metrics.test_accuracy)} />
+                  <Metric label="Macro-F1" value={formatPercent(metrics.macro_f1)} />
+                  <Metric
+                    label="Inference / image"
+                    value={
+                      metrics.inference_time_per_image === undefined
+                        ? "N/A"
+                        : `${(metrics.inference_time_per_image * 1000).toFixed(1)} ms`
+                    }
+                    icon={<Clock className="h-3 w-3" />}
+                  />
+                  {metrics.test_samples !== undefined && (
+                    <p className="pt-1 text-xs text-gray-500">
+                      Evaluated on {metrics.test_samples} test images
+                    </p>
                   )}
                 </div>
               ) : (
-                <div className="pt-4 border-t border-gray-700">
-                  <p className="text-xs text-gray-500">
-                    {model.available ? "No comparison data" : "Not trained yet"}
-                  </p>
-                </div>
+                <p className="border-t border-gray-700 pt-3 text-sm text-gray-500">
+                  {model.available
+                    ? "Run full evaluation to see test metrics."
+                    : "Train this model to create an available checkpoint."}
+                </p>
               )}
-            </div>
+            </article>
           );
         })}
       </div>
 
-      {/* Comparison Table */}
-      {hasComparison && (
-        <div className="bg-gray-800 rounded-xl p-6 border border-gray-700 overflow-x-auto">
-          <h3 className="text-lg font-semibold text-white mb-4">
-            Performance Comparison Table
+      {evaluatedModels.length > 0 ? (
+        <div className="overflow-x-auto rounded-xl border border-gray-700 bg-gray-800 p-6">
+          <h3 className="mb-4 text-lg font-semibold text-white">
+            Held-out test results (sorted by macro-F1)
           </h3>
-
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-700">
-                <th className="text-left py-3 px-4 text-gray-400 font-medium">
-                  Model
-                </th>
-                <th className="text-right py-3 px-4 text-gray-400 font-medium">
-                  Train Acc
-                </th>
-                <th className="text-right py-3 px-4 text-gray-400 font-medium">
-                  Val Acc
-                </th>
-                <th className="text-right py-3 px-4 text-gray-400 font-medium">
-                  Val Loss
-                </th>
-                <th className="text-right py-3 px-4 text-gray-400 font-medium">
-                  Best Epoch
-                </th>
-                <th className="text-right py-3 px-4 text-gray-400 font-medium">
-                  Time (min)
-                </th>
+              <tr className="border-b border-gray-700 text-gray-400">
+                <th className="px-4 py-3 text-left font-medium">Model</th>
+                <th className="px-4 py-3 text-right font-medium">Test accuracy</th>
+                <th className="px-4 py-3 text-right font-medium">Macro-F1</th>
+                <th className="px-4 py-3 text-right font-medium">Inference / image</th>
               </tr>
             </thead>
             <tbody>
-              {[...modelsData.comparison]
-                .sort((a, b) => (b.val_accuracy || 0) - (a.val_accuracy || 0))
-                .map((model, idx) => (
-                  <tr
-                    key={model.model_name}
-                    className={`border-b border-gray-700/50 hover:bg-gray-700/30 transition-colors ${
-                      idx === 0 ? "bg-green-500/10" : ""
-                    }`}
-                  >
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-2">
-                        {idx === 0 && (
-                          <span className="text-yellow-500">🏆</span>
-                        )}
-                        <span className="text-white font-medium capitalize">
-                          {model.model_name.replace("_", " ")}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="text-right py-3 px-4 text-gray-300">
-                      {model.train_accuracy
-                        ? (model.train_accuracy * 100).toFixed(2) + "%"
-                        : "N/A"}
-                    </td>
-                    <td className="text-right py-3 px-4 text-green-400 font-semibold">
-                      {model.val_accuracy
-                        ? (model.val_accuracy * 100).toFixed(2) + "%"
-                        : "N/A"}
-                    </td>
-                    <td className="text-right py-3 px-4 text-gray-300">
-                      {model.val_loss ? model.val_loss.toFixed(4) : "N/A"}
-                    </td>
-                    <td className="text-right py-3 px-4 text-gray-300">
-                      {model.best_epoch || "N/A"}
-                    </td>
-                    <td className="text-right py-3 px-4 text-gray-300">
-                      {model.training_time_minutes
-                        ? model.training_time_minutes.toFixed(1)
-                        : "N/A"}
-                    </td>
-                  </tr>
-                ))}
+              {evaluatedModels.map((model, index) => (
+                <tr
+                  key={model.model_name}
+                  className={`border-b border-gray-700/50 ${
+                    index === 0 ? "bg-green-500/10" : ""
+                  }`}
+                >
+                  <td className="px-4 py-3 font-medium text-white">
+                    {index === 0 ? "🏆 " : ""}
+                    {model.model_name.replaceAll("_", " ")}
+                  </td>
+                  <td className="px-4 py-3 text-right text-gray-200">
+                    {formatPercent(model.test_accuracy)}
+                  </td>
+                  <td className="px-4 py-3 text-right font-semibold text-green-300">
+                    {formatPercent(model.macro_f1)}
+                  </td>
+                  <td className="px-4 py-3 text-right text-gray-300">
+                    {model.inference_time_per_image === undefined
+                      ? "N/A"
+                      : `${(model.inference_time_per_image * 1000).toFixed(1)} ms`}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
-      )}
-
-      {/* Training Instructions */}
-      {!hasComparison && (
-        <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-6">
-          <h3 className="text-lg font-semibold text-blue-400 mb-3">
-            Train Models to See Comparison
+      ) : (
+        <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-6">
+          <h3 className="mb-2 text-lg font-semibold text-blue-300">
+            No full evaluation is available yet
           </h3>
-          <p className="text-gray-300 mb-4">
-            To see performance comparison, you need to train the models first.
+          <p className="mb-3 text-gray-300">
+            Train the selected models, then evaluate their checkpoints against
+            the held-out test split.
           </p>
-          <div className="bg-gray-800 rounded-lg p-4 font-mono text-sm">
-            <code className="text-green-400">
-              python backend/scripts/train_models.py
-            </code>
-          </div>
-          <p className="text-sm text-gray-400 mt-3">
-            Training all 4 models will take approximately 60-90 minutes on CPU
-            (faster with GPU).
-          </p>
+          <code className="font-mono text-sm text-green-300">
+            python backend/evaluate.py --models all
+          </code>
         </div>
       )}
-
-      {/* Architecture Details */}
-      <div className="bg-gray-800 rounded-xl p-6 border border-gray-700">
-        <h3 className="text-lg font-semibold text-white mb-4">
-          Architecture Details
-        </h3>
-
-        <div className="grid md:grid-cols-2 gap-4">
-          {modelsData.models.map((model) => (
-            <div key={model.name} className="bg-gray-700/50 rounded-lg p-4">
-              <h4 className="font-semibold text-white mb-2">
-                {model.display_name}
-              </h4>
-              {model.architecture && (
-                <ul className="space-y-1 text-sm text-gray-300">
-                  <li>• {model.architecture.layers} layers deep</li>
-                  <li>• ~{model.architecture.params} parameters</li>
-                  <li>• Published in {model.architecture.year}</li>
-                  <li>• Pre-trained on ImageNet</li>
-                  <li>• Fine-tuned for fruit classification</li>
-                </ul>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   );
 };
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 p-6 text-white">
+      <div className="text-2xl font-bold">{value}</div>
+      <div className="mt-1 text-sm text-blue-100">{label}</div>
+    </div>
+  );
+}
+
+function Metric({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: string;
+  icon?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="flex items-center gap-1 text-gray-400">
+        {icon}
+        {label}
+      </span>
+      <span className="font-semibold text-gray-100">{value}</span>
+    </div>
+  );
+}
+
+function formatPercent(value?: number) {
+  return value === undefined ? "N/A" : `${(value * 100).toFixed(2)}%`;
+}
 
 export default ModelsComparison;

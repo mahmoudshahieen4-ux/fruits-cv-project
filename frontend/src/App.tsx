@@ -63,7 +63,7 @@ function App() {
       {/* Footer */}
       <footer className="bg-gray-800/30 border-t border-gray-700 mt-16">
         <div className="container mx-auto px-4 py-6 text-center text-gray-400">
-          <p>Fruits CV Project - Transfer Learning with TensorFlow & FastAPI</p>
+          <p>FruitVision AI - PyTorch, FastAPI & React</p>
         </div>
       </footer>
     </div>
